@@ -1,0 +1,132 @@
+# CSR Racing 5.1.5 Mod Menu
+
+In-game mod menu and resource manager for **CSR Racing 5.1.5 (arm64-v8a, IL2CPP)**.
+The repository contains only source code, build scripts, and reversing/implementation notes.
+The base game APK, game assets, toolchain jars, signing keys, and compiled binaries are
+not committed.
+
+Bring your own copy of the base APK and the build script patches it with the menu:
+
+```text
+base APK  ──►  disassemble classes.dex
+          ──►  install ModMenu.smali + patch CSRPlayerActivity.onCreate
+          ──►  assemble patched classes.dex
+          ──►  build lib/arm64-v8a/libmodmenu.so
+          ──►  repack APK (all unrelated entries copied byte-for-byte)
+          ──►  sign + verify
+```
+
+## Features
+
+- **Infinite Fuel**
+- **Unlimited Super Nitrous**
+- **Auto Perfect Shift**
+- **Instant Win Race**
+- **Fix Daily Battle**
+- **Resource Manager** (`CARS` / `UPGRADES` tabs)
+  - Give/revoke individual cars, `GIVE ALL`, `REVOKE ALL`, paging
+  - Set individual upgrades to `MAX` / `0`, plus `MAX ALL` / `ZERO ALL` and all-cars actions
+- Draggable `MOD` launcher button and persisted menu settings
+
+All native hook addresses are specific to the **5.1.5 arm64-v8a build** (versionCode
+`20251202`). The build script checks the package/classes layout, but using a different
+game build requires updating the offsets in `modkit/modmenu.c` and the patch anchor in
+`scripts/apply_smali_patch.py`.
+
+## Requirements
+
+- Linux or Termux on Android
+- Java (OpenJDK 11+) with `keytool`
+- Python 3
+- `clang` (or an Android NDK `clang`, passed via `CC=...`) that can link `-llog`
+- `apksigner` from Android build-tools
+- Network access on first run to download smali/baksmali jars into `tools/`
+
+On Termux:
+
+```bash
+pkg install openjdk-21 python clang apksigner
+```
+
+## Quick start
+
+```bash
+./scripts/setup_tools.sh
+./build_modmenu.sh /path/to/csr-racing-v5.1.5-freeiap.apk
+```
+
+The signed output defaults to:
+
+```text
+dist/CSR-Racing-v5.1.5-ModMenu.apk
+```
+
+or specify an output path:
+
+```bash
+./build_modmenu.sh /path/to/base.apk /path/to/output.apk
+```
+
+If no keystore is configured, the build creates and reuses a local debug keystore at
+`build/debug.keystore`. To sign with your own key:
+
+```bash
+KEYSTORE=/path/to/my.keystore KS_ALIAS=myalias KS_PASS=secret KEY_PASS=secret \
+  ./build_modmenu.sh /path/to/base.apk
+```
+
+`CC` selects the C compiler for `libmodmenu.so`:
+
+```bash
+CC=/path/to/android-ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang \
+  ./build_modmenu.sh /path/to/base.apk
+```
+
+## What the build does
+
+1. Extracts `classes.dex` from the supplied base APK and disassembles it with baksmali.
+2. Installs `modmenu/ModMenu.smali` into `com/bossalien/racer01/` and adds the
+   `ModMenu.attach(activity)` call near the end of `CSRPlayerActivity.onCreate`.
+3. Assembles a new `classes.dex`.
+4. Compiles `modkit/modmenu.c` + `modkit/hook.c` into `libmodmenu.so`.
+5. Repacks the APK using `scripts/repack_apk.py`, preserving every unrelated entry's
+   compressed bytes and compression method (`resources.arsc` stays `ZIP_STORED`).
+6. Signs the APK with `apksigner`.
+7. Runs `scripts/verify_apk.py`, which checks that only `classes.dex` changed,
+   `libmodmenu.so` was added, signature entries changed, and `resources.arsc` /
+   `libil2cpp.so` / other game entries are identical to the base APK.
+
+## Install
+
+The package name remains `com.naturalmotion.csrracing`. To keep the original game
+installed alongside the modded copy, install the signed output through an app cloner.
+Make a backup/save copy before testing; all resource actions modify the active profile.
+
+## Repository layout
+
+```text
+build_modmenu.sh                One-command base APK -> signed modded APK build
+modmenu/ModMenu.smali           Current v6 mod menu smali (JNI UI layer)
+modmenu/legacy/                 Earlier v1/v2/v4/v5 menu smali versions
+modmenu/tools/                  DexCheck / UnityDump Java inspection helpers
+modkit/                         Native modmenu.c, hook.c/h and test sources
+scripts/setup_tools.sh          Downloads smali/baksmali jars into tools/
+scripts/apply_smali_patch.py    Installs ModMenu + patches CSRPlayerActivity
+scripts/build_dex.sh            Patches smali tree and assembles classes.dex
+scripts/build_lib.sh            Builds libmodmenu.so
+scripts/repack_apk.py           Raw-copy APK repacker preserving compression
+scripts/verify_apk.py           Verifies modded APK differs only in allowed entries
+docs/CSR_REVERSING_REPORT.md    IL2CPP reversing / address reference report
+docs/analysis/                  Mod menu, resource manager, UI and native analysis notes
+```
+
+Build intermediates go to `build/`; signed output goes to `dist/`; downloaded
+toolchain jars go to `tools/`. All three directories are gitignored.
+
+## Notes
+
+- No base APK, game assets, images, jars, `.dex`, `.so`, `.class`, or keystore files
+  are included in this repository.
+- `docs/` records the reversing process and exact hook/patch offsets for the 5.1.5
+  arm64-v8a build.
+- Use only with a base APK you are legally entitled to modify.

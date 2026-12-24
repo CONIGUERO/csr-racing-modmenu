@@ -1,0 +1,185 @@
+TYPE 2279 [Assembly-CSharp-firstpass.dll] eCarConsumables fields=6 methods=0
+  +0x10 value__
+  +0x0 EngineTune
+  +0x0 Nitrous
+  +0x0 Tyre
+  +0x0 PRAgent
+  +0x0 WholeTeam
+TYPE 2280 [Assembly-CSharp-firstpass.dll] eCarConsumableMode fields=3 methods=0
+  +0x10 value__
+  +0x0 Timed
+  +0x0 Trackside
+TYPE 2281 [Assembly-CSharp-firstpass.dll] CarConsumableData fields=1 methods=2
+  +0x0 UpgradeTypeStrings
+TYPE 2283 [Assembly-CSharp-firstpass.dll] CarUpgrades fields=4 methods=6
+  +0x0 validUpgrades
+  +0x8 upgradeNames
+  +0x10 upgradeNamesShort
+  +0x18 upgradeTextIDsForLocalisation
+TYPE 2291 [Assembly-CSharp-firstpass.dll] ConsumablesData fields=5 methods=1
+  +0x10 EngineConsumables
+  +0x18 PRAgentConsumables
+  +0x20 NitrousConsumables
+  +0x28 TyreConsumables
+  +0x30 WholeTeamConsumables
+TYPE 2292 [Assembly-CSharp-firstpass.dll] ConsumableTypeData fields=4 methods=1
+  +0x10 TimedOption1
+  +0x18 TimedOption2
+  +0x20 TimedOption3
+  +0x28 Trackside
+TYPE 2293 [Assembly-CSharp-firstpass.dll] ConsumableValueData fields=4 methods=2
+  +0x10 GoldCost
+  +0x14 CashCost
+  +0x18 MinutesActive
+  +0x1c RacesActive
+TYPE 2295 [Assembly-CSharp-firstpass.dll] FuelData fields=15 methods=1
+  +0x10 GoldToFillTank
+  +0x14 FacebookInviteGain
+  +0x18 TwitterInviteFuelGain
+  +0x1c FuelTankSize
+  +0x20 MaxAllowedFuel
+  +0x24 RegulationRaceCost
+  +0x28 RestrictionCost
+  +0x2c DailyBattleCost
+  +0x30 LadderRaceCost
+  +0x34 CrewBattleCost
+  +0x38 CarSpecificCost
+  +0x3c BossBattleCost
+  +0x40 ManufacturerCost
+  +0x44 RelayRaceLegCost
+  +0x48 DefaultOtherCost
+TYPE 2875 [Assembly-CSharp.dll] ConsumablesOverviewCarePackageAction fields=0 methods=2
+TYPE 2954 [Assembly-CSharp.dll] EditableEngineConsumablePowerCurve fields=0 methods=3
+TYPE 2999 [Assembly-CSharp.dll] CarePackageConsumableReward fields=3 methods=2
+  +0x10 Consumable
+  +0x18 MinutesActive
+  +0x1c RacesActive
+TYPE 3138 [Assembly-CSharp.dll] PurchaseUpgradeInput fields=2 methods=4
+  +0x18 hasPurchasedUpgrade
+  +0x19 firstRace
+TYPE 3140 [Assembly-CSharp.dll] ConsumableExpiredInput fields=1 methods=3
+  +0x18 numConsumablesActiveAtLastStreakEnd
+TYPE 3262 [Assembly-CSharp.dll] ConsumablesManager fields=2 methods=10
+  +0x0 PurchaseTypeForShop
+  +0x8 <>f__mg$cache0
+TYPE 3291 [Assembly-CSharp.dll] SpotPrizeConsumableBlogger fields=0 methods=4
+TYPE 3292 [Assembly-CSharp.dll] SpotPrizeConsumableEngine fields=0 methods=4
+TYPE 3293 [Assembly-CSharp.dll] SpotPrizeConsumableNitrous fields=0 methods=4
+TYPE 3294 [Assembly-CSharp.dll] SpotPrizeConsumableTires fields=0 methods=4
+TYPE 3363 [Assembly-CSharp.dll] CarGarageInstance fields=30 methods=13
+  +0x10 CarDBKey
+  +0x18 UpgradeStatus
+  +0x20 OwnedLiveries
+  +0x28 NewLiveries
+  +0x30 UnlockedLiveries
+  +0x38 GearRatioSetup
+  +0x40 FinalDriveRatio
+  +0x44 NitrousLengthPowerRatio
+  +0x48 AppliedColourIndex
+  +0x4c ColorOverride
+  +0x5c UseColorOverride
+  +0x60 AppliedLiveryName
+  +0x68 BestQuarterMileTime
+  +0x6c BestHalfMileTime
+  +0x70 DistanceTravelled
+  +0x74 RacesAttempted
+  +0x78 RacesWon
+  +0x7c MoneySpentOnUpgrades
+  +0x80 NumUpgradesBought
+  +0x84 TopSpeedAttained
+  +0x88 CustomCarNags
+  +0x90 BaseNitrousData
+  +0x98 NumberPlate
+  +0xa0 CurrentTier
+  +0xa4 CurrentPPIndex
+  +0xa8 TightLoopQuarterMileTime
+  +0xac TightLoopQuarterMileTimeAdjust
+  +0xb0 EliteCar
+  +0xb1 SportsUpgrade
+  +0x0 <>f__am$cache0
+TYPE 3391 [Assembly-CSharp.dll] ConsumableInfo fields=5 methods=1
+  +0x10 Expires
+  +0x20 ExpiresSync
+  +0x30 RacesLeft
+  +0x34 AntiCheatRacesLeft
+  +0x38 CmlMinutesPurchased
+TYPE 3392 [Assembly-CSharp.dll] UnlimitedFuelInfo fields=5 methods=0
+  +0x10 Expires
+  +0x20 ExpiresSync
+  +0x30 CmlMinutesPurchased
+  +0x34 HasSeenRenewalPopup
+  +0x38 RaceTeamPopupTimesSeen
+TYPE 3858 [Assembly-CSharp.dll] ConsumablePlayerInfoComponent fields=4 methods=11
+  +0x10 _consumablePRAgent
+  +0x14 _consumableTyre
+  +0x18 _consumableN2O
+  +0x1c _consumableEngine
+TYPE 3901 [Assembly-CSharp.dll] ConsumableScreenConditional fields=0 methods=2
+TYPE 4319 [Assembly-CSharp.dll] ConsumableIconAnim fields=6 methods=3
+  +0x18 Mechanic
+  +0x20 Engine
+  +0x28 PRAgent
+  +0x30 Nitrous
+  +0x38 Tyre
+  +0x40 AnimationName
+TYPE 4320 [Assembly-CSharp.dll] ConsumableItemBox fields=19 methods=10
+  +0x18 ConsumableType
+  +0x20 TitleText
+  +0x28 BodyText
+  +0x30 TimerClock
+  +0x38 TimerText
+  +0x40 RemainingText
+  +0x48 RacesText
+  +0x50 GoldText
+  +0x58 HireButton
+  +0x60 WindowGlow
+  +0x68 Character
+  +0x70 Icon
+  +0x78 IconBackgroundDisabled
+  +0x80 IconBackgroundEnabled
+  +0x88 ConsumableRacesLeft
+  +0x8c LastMeasuredSeconds
+  +0x90 OnChange
+  +0x98 ConsumableMode
+  +0xa0 FreeConsumableData
+TYPE 4519 [Assembly-CSharp.dll] ConsumableBuyScreen fields=22 methods=20
+  +0x0 ConsumableType
+  +0x78 Button1
+  +0x80 Button2
+  +0x88 Button3
+  +0x90 ButtonTitleTxt1
+  +0x98 ButtonTitleTxt2
+  +0xa0 ButtonTitleTxt3
+  +0xa8 bodyTitle
+  +0xb0 bodyText
+  +0xb8 CharacterTex
+  +0xc0 CharacterResources
+  +0xc8 CharacterBox
+  +0xd0 _goldSpriteFont
+  +0xd8 _cashSpriteFont
+  +0xe0 _goldMaterial
+  +0xe8 _cashMaterial
+  +0xf0 TimedData1
+  +0xf8 TimedData2
+  +0x100 TimedData3
+  +0x8 CurrentActiveValueDetails
+  +0x10 ConsumablePurchasedAction
+  +0x18 <>f__mg$cache0
+TYPE 4520 [Assembly-CSharp.dll] ConsumableOverviewScreen fields=10 methods=20
+  +0x78 CharacterBoxAnimClip
+  +0x80 ConsumablesHolder
+  +0x88 ConsumablesBlockMain
+  +0x90 ConsumablesBlockIAP
+  +0x98 WholeTeamGlintAnim
+  +0xa0 Consumables
+  +0x0 ConsumableMode
+  +0xa8 MultiplayerTutorialTapTunerBubblePos
+  +0xb8 Conditional
+  +0xc0 AnimRunDelay
+TYPE 4718 [Assembly-CSharp.dll] AwardConsumablePrize fields=6 methods=7
+  +0x10 consumableType
+  +0x18 consumableMetricTypes
+  +0x20 profileRemoval
+  +0x0 <>f__am$cache0
+  +0x8 <>f__am$cache1
+  +0x10 <>f__am$cache2

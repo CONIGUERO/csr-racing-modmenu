@@ -1,0 +1,50 @@
+
+work/lib/arm64-v8a/libil2cpp.so:	file format elf64-littleaarch64
+
+Disassembly of section .text:
+
+00000000005246a0 <.text>:
+  7f6308: b9402c08     	ldr	w8, [x0, #0x2c]
+  7f630c: bd404c00     	ldr	s0, [x0, #0x4c]
+  7f6310: bd405801     	ldr	s1, [x0, #0x58]
+  7f6314: b9003008     	str	w8, [x0, #0x30]
+  7f6318: 1e212000     	fcmp	s0, s1
+  7f631c: 5400006c     	b.gt	0x7f6328 <.text+0x2d1c88>
+  7f6320: 39423408     	ldrb	w8, [x0, #0x8d]
+  7f6324: 340000a8     	cbz	w8, 0x7f6338 <.text+0x2d1c98>
+  7f6328: b21e03e8     	mov	x8, #0x400000004        // =17179869188
+  7f632c: f2800128     	movk	x8, #0x9
+  7f6330: f9001408     	str	x8, [x0, #0x28]
+  7f6334: 14000118     	b	0x7f6794 <.text+0x2d20f4>
+  7f6338: bd405401     	ldr	s1, [x0, #0x54]
+  7f633c: 1e212000     	fcmp	s0, s1
+  7f6340: 540001ad     	b.le	0x7f6374 <.text+0x2d1cd4>
+  7f6344: bd405c01     	ldr	s1, [x0, #0x5c]
+  7f6348: b20007e8     	mov	x8, #0x300000003        // =12884901891
+  7f634c: f28000e8     	movk	x8, #0x7
+  7f6350: f9001408     	str	x8, [x0, #0x28]
+  7f6354: 1e212000     	fcmp	s0, s1
+  7f6358: 54fffeeb     	b.lt	0x7f6334 <.text+0x2d1c94>
+  7f635c: bd406001     	ldr	s1, [x0, #0x60]
+  7f6360: 1e212000     	fcmp	s0, s1
+  7f6364: 54fffe88     	b.hi	0x7f6334 <.text+0x2d1c94>
+  7f6368: 321d03e8     	orr	w8, wzr, #0x8
+  7f636c: b9002808     	str	w8, [x0, #0x28]
+  7f6370: 14000109     	b	0x7f6794 <.text+0x2d20f4>
+  7f6374: bd405002     	ldr	s2, [x0, #0x50]
+  7f6378: 1e222000     	fcmp	s0, s2
+  7f637c: 540001ad     	b.le	0x7f63b0 <.text+0x2d1d10>
+  7f6380: f0005528     	adrp	x8, 0x129d000
+  7f6384: 1e223821     	fsub	s1, s1, s2
+  7f6388: 1e223800     	fsub	s0, s0, s2
+  7f638c: bd449102     	ldr	s2, [x8, #0x490]
+  7f6390: 320003e8     	orr	w8, wzr, #0x1
+  7f6394: 321f03e9     	orr	w9, wzr, #0x2
+  7f6398: 321f07ea     	orr	w10, wzr, #0x6
+  7f639c: 1e220821     	fmul	s1, s1, s2
+  7f63a0: 1e212000     	fcmp	s0, s1
+  7f63a4: 1a88c128     	csel	w8, w9, w8, gt
+  7f63a8: 2905200a     	stp	w10, w8, [x0, #0x28]
+  7f63ac: 140000fa     	b	0x7f6794 <.text+0x2d20f4>
+  7f63b0: 528000a8     	mov	w8, #0x5                // =5
+  7f63b4: 17ffffdf     	b	0x7f6330 <.text+0x2d1c90>

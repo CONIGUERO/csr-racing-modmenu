@@ -1,0 +1,3019 @@
+.class public Lcom/bossalien/racer01/ModMenu;
+.super Ljava/lang/Object;
+.source "ModMenu.java"
+
+.implements Landroid/view/View$OnClickListener;
+.implements Landroid/view/View$OnTouchListener;
+.implements Ljava/lang/Runnable;
+
+
+# static fields
+.field private static final TAG:Ljava/lang/String; = "CSRModMenu"
+
+.field private static final CFG_NAME:Ljava/lang/String; = "modmenu.cfg"
+
+.field private static final FLAG_COUNT:I = 0x5
+
+.field private static final VALID_MASK:I = 0x79
+
+.field private static KEYS:[Ljava/lang/String;
+
+.field private static LABELS:[Ljava/lang/String;
+
+.field private static IDS:[I
+
+.field private static sAttached:Z
+
+.field private static sNativeLoaded:Z
+
+.field private static sActivity:Landroid/app/Activity;
+
+.field private static sInstance:Lcom/bossalien/racer01/ModMenu;
+
+
+# instance fields
+.field private activity:Landroid/app/Activity;
+
+.field private density:F
+
+.field private floatingButton:Landroid/widget/Button;
+
+.field private panel:Landroid/widget/LinearLayout;
+
+.field private statusView:Landroid/widget/TextView;
+
+.field private cbs:[Landroid/widget/CheckBox;
+
+.field private btnAllOn:Landroid/widget/Button;
+
+.field private btnAllOff:Landroid/widget/Button;
+
+.field private btnClose:Landroid/widget/Button;
+
+.field private btnResources:Landroid/widget/Button;
+
+.field private panelVisible:Z
+
+.field private downRawX:F
+
+.field private downRawY:F
+
+.field private startX:F
+
+.field private startY:F
+
+.field private dragging:Z
+
+.field private touchSlop:I
+
+.field private resourcePanel:Landroid/widget/LinearLayout;
+
+.field private resourceStatusView:Landroid/widget/TextView;
+
+.field private resourceControls:Landroid/widget/LinearLayout;
+
+.field private resourceScroll:Landroid/widget/ScrollView;
+
+.field private resourceContent:Landroid/widget/LinearLayout;
+
+.field private btnResCars:Landroid/widget/Button;
+
+.field private btnResUpgrades:Landroid/widget/Button;
+
+.field private btnResBack:Landroid/widget/Button;
+
+.field private btnResClose:Landroid/widget/Button;
+
+.field private resourceVisible:Z
+
+.field private resourceTab:I
+
+.field private carPage:I
+
+
+.method static constructor <clinit>()V
+    .locals 5
+
+    const/4 v0, 0x5
+
+    new-array v1, v0, [Ljava/lang/String;
+
+    const/4 v2, 0x0
+    const-string v3, "fuel"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x1
+    const-string v3, "nitrous"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x2
+    const-string v3, "autoshift"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x3
+    const-string v3, "win"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x4
+    const-string v3, "dailybattle"
+    aput-object v3, v1, v2
+
+    sput-object v1, Lcom/bossalien/racer01/ModMenu;->KEYS:[Ljava/lang/String;
+
+    new-array v1, v0, [Ljava/lang/String;
+
+    const/4 v2, 0x0
+    const-string v3, "Infinite Fuel"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x1
+    const-string v3, "Unlimited Super Nitrous"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x2
+    const-string v3, "Auto Perfect Shift"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x3
+    const-string v3, "Instant Win Race"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x4
+    const-string v3, "Fix Daily Battle"
+    aput-object v3, v1, v2
+
+    sput-object v1, Lcom/bossalien/racer01/ModMenu;->LABELS:[Ljava/lang/String;
+
+    new-array v1, v0, [I
+
+    const/4 v2, 0x0
+    const/4 v3, 0x0
+    aput v3, v1, v2
+
+    const/4 v2, 0x1
+    const/4 v3, 0x3
+    aput v3, v1, v2
+
+    const/4 v2, 0x2
+    const/4 v3, 0x4
+    aput v3, v1, v2
+
+    const/4 v2, 0x3
+    const/4 v3, 0x5
+    aput v3, v1, v2
+
+    const/4 v2, 0x4
+    const/4 v3, 0x6
+    aput v3, v1, v2
+
+    sput-object v1, Lcom/bossalien/racer01/ModMenu;->IDS:[I
+
+    const/4 v0, 0x0
+    sput-boolean v0, Lcom/bossalien/racer01/ModMenu;->sAttached:Z
+    sput-boolean v0, Lcom/bossalien/racer01/ModMenu;->sNativeLoaded:Z
+
+    :try_start_0
+    const-string v0, "modmenu"
+    invoke-static {v0}, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V
+
+    const/4 v0, 0x1
+    sput-boolean v0, Lcom/bossalien/racer01/ModMenu;->sNativeLoaded:Z
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    goto :goto_0
+
+    :catch_0
+    move-exception v0
+
+    const/4 v1, 0x0
+    sput-boolean v1, Lcom/bossalien/racer01/ModMenu;->sNativeLoaded:Z
+
+    const-string v1, "CSRModMenu"
+    const-string v2, "libmodmenu load failed (config fallback only)"
+    invoke-static {v1, v2, v0}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+
+    :goto_0
+    return-void
+.end method
+
+.method private constructor <init>()V
+    .locals 0
+
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    return-void
+.end method
+
+
+# native methods
+.method public static native nativeInit()V
+.end method
+
+.method public static native nativeSetFlag(II)V
+.end method
+
+.method public static native nativeGetFlag(I)I
+.end method
+
+.method public static native nativeSetNumber(II)V
+.end method
+
+.method public static native nativeGetCarCount()I
+.end method
+
+.method public static native nativeGetCarName(I)Ljava/lang/String;
+.end method
+
+.method public static native nativeIsCarOwned(I)I
+.end method
+
+.method public static native nativeGiveCar(I)V
+.end method
+
+.method public static native nativeRevokeCar(I)V
+.end method
+
+.method public static native nativeGiveAllCars()V
+.end method
+
+.method public static native nativeRevokeAllCars()V
+.end method
+
+.method public static native nativeGetUpgradeCount()I
+.end method
+
+.method public static native nativeGetUpgradeName(I)Ljava/lang/String;
+.end method
+
+.method public static native nativeGetUpgradeLevel(I)I
+.end method
+
+.method public static native nativeSetUpgradeLevel(II)V
+.end method
+
+.method public static native nativeGiveAllUpgrades()V
+.end method
+
+.method public static native nativeRevokeAllUpgrades()V
+.end method
+
+.method public static native nativeGiveAllCarsUpgrades()V
+.end method
+
+.method public static native nativeRevokeAllCarsUpgrades()V
+.end method
+
+.method public static native nativeGetSelectedCarName()Ljava/lang/String;
+.end method
+
+
+# virtual / static entry points
+.method public static attach(Landroid/app/Activity;)V
+    .locals 4
+
+    if-eqz p0, :ret
+
+    sget-boolean v0, Lcom/bossalien/racer01/ModMenu;->sAttached:Z
+    if-nez v0, :ret
+
+    const/4 v0, 0x1
+    sput-boolean v0, Lcom/bossalien/racer01/ModMenu;->sAttached:Z
+    sput-object p0, Lcom/bossalien/racer01/ModMenu;->sActivity:Landroid/app/Activity;
+
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->callNativeInit()V
+
+    :try_start_0
+    new-instance v0, Lcom/bossalien/racer01/ModMenu;
+    invoke-direct {v0}, Lcom/bossalien/racer01/ModMenu;-><init>()V
+
+    sput-object v0, Lcom/bossalien/racer01/ModMenu;->sInstance:Lcom/bossalien/racer01/ModMenu;
+
+    invoke-direct {v0, p0}, Lcom/bossalien/racer01/ModMenu;->start(Landroid/app/Activity;)V
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    goto :ret
+
+    :catch_0
+    move-exception v0
+
+    const/4 v1, 0x0
+    sput-boolean v1, Lcom/bossalien/racer01/ModMenu;->sAttached:Z
+
+    const-string v1, "CSRModMenu"
+    const-string v2, "attach failed"
+    invoke-static {v1, v2, v0}, Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+
+    :ret
+    return-void
+.end method
+
+
+.method private start(Landroid/app/Activity;)V
+    .locals 4
+
+    iput-object p1, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+
+    invoke-static {}, Landroid/os/Looper;->myLooper()Landroid/os/Looper;
+    move-result-object v0
+
+    invoke-static {}, Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;
+    move-result-object v1
+
+    if-eq v0, v1, :on_main
+
+    invoke-virtual {p1, p0}, Landroid/app/Activity;->runOnUiThread(Ljava/lang/Runnable;)V
+    return-void
+
+    :on_main
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->buildUiSafe()V
+    return-void
+.end method
+
+
+.method public run()V
+    .locals 1
+
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->buildUiSafe()V
+    return-void
+.end method
+
+
+.method private buildUiSafe()V
+    .locals 4
+
+    :try_start_0
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->buildUi()V
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    goto :done
+
+    :catch_0
+    move-exception v0
+
+    const-string v1, "CSRModMenu"
+    const-string v2, "buildUi failed"
+    invoke-static {v1, v2, v0}, Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+
+    :done
+    return-void
+.end method
+
+
+# safe JNI wrappers
+.method private static callNativeInit()V
+    .locals 4
+
+    :try_start_0
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->nativeInit()V
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    goto :done
+
+    :catch_0
+    move-exception v0
+
+    const-string v1, "CSRModMenu"
+    const-string v2, "nativeInit failed"
+    invoke-static {v1, v2, v0}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+
+    :done
+    return-void
+.end method
+
+
+.method private static callNativeSetFlag(II)V
+    .locals 4
+
+    :try_start_0
+    invoke-static {p0, p1}, Lcom/bossalien/racer01/ModMenu;->nativeSetFlag(II)V
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    goto :done
+
+    :catch_0
+    move-exception v0
+
+    const-string v1, "CSRModMenu"
+    const-string v2, "nativeSetFlag failed"
+    invoke-static {v1, v2, v0}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+
+    :done
+    return-void
+.end method
+
+
+.method private static callNativeSetNumber(II)V
+    .locals 4
+
+    :try_start_0
+    invoke-static {p0, p1}, Lcom/bossalien/racer01/ModMenu;->nativeSetNumber(II)V
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    goto :done
+
+    :catch_0
+    move-exception v0
+
+    const-string v1, "CSRModMenu"
+    const-string v2, "nativeSetNumber failed"
+    invoke-static {v1, v2, v0}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+
+    :done
+    return-void
+.end method
+
+
+.method private static callNativeGetFlag(I)I
+    .locals 3
+
+    :try_start_0
+    invoke-static {p0}, Lcom/bossalien/racer01/ModMenu;->nativeGetFlag(I)I
+    move-result v1
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    goto :done
+
+    :catch_0
+    move-exception v0
+
+    const/4 v1, 0x0
+
+    :done
+    return v1
+.end method
+
+
+.method private static callNativeGetCarCount()I
+    .locals 2
+
+    :try_start_0
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->nativeGetCarCount()I
+    move-result v0
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    return v0
+
+    :catch_0
+    move-exception v0
+    const/4 v0, 0x0
+    return v0
+.end method
+
+
+.method private static callNativeGetCarName(I)Ljava/lang/String;
+    .locals 2
+
+    :try_start_0
+    invoke-static {p0}, Lcom/bossalien/racer01/ModMenu;->nativeGetCarName(I)Ljava/lang/String;
+    move-result-object v0
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    return-object v0
+
+    :catch_0
+    move-exception v0
+    const/4 v0, 0x0
+    return-object v0
+.end method
+
+
+.method private static callNativeIsCarOwned(I)I
+    .locals 2
+
+    :try_start_0
+    invoke-static {p0}, Lcom/bossalien/racer01/ModMenu;->nativeIsCarOwned(I)I
+    move-result v0
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    return v0
+
+    :catch_0
+    move-exception v0
+    const/4 v0, 0x0
+    return v0
+.end method
+
+
+.method private static callNativeGiveCar(I)V
+    .locals 1
+
+    :try_start_0
+    invoke-static {p0}, Lcom/bossalien/racer01/ModMenu;->nativeGiveCar(I)V
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    goto :done
+
+    :catch_0
+    move-exception v0
+
+    :done
+    return-void
+.end method
+
+
+.method private static callNativeRevokeCar(I)V
+    .locals 1
+
+    :try_start_0
+    invoke-static {p0}, Lcom/bossalien/racer01/ModMenu;->nativeRevokeCar(I)V
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    goto :done
+
+    :catch_0
+    move-exception v0
+
+    :done
+    return-void
+.end method
+
+
+.method private static callNativeGiveAllCars()V
+    .locals 1
+
+    :try_start_0
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->nativeGiveAllCars()V
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    goto :done
+
+    :catch_0
+    move-exception v0
+
+    :done
+    return-void
+.end method
+
+
+.method private static callNativeRevokeAllCars()V
+    .locals 1
+
+    :try_start_0
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->nativeRevokeAllCars()V
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    goto :done
+
+    :catch_0
+    move-exception v0
+
+    :done
+    return-void
+.end method
+
+
+.method private static callNativeGetUpgradeCount()I
+    .locals 2
+
+    :try_start_0
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->nativeGetUpgradeCount()I
+    move-result v0
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    return v0
+
+    :catch_0
+    move-exception v0
+    const/4 v0, 0x0
+    return v0
+.end method
+
+
+.method private static callNativeGetUpgradeName(I)Ljava/lang/String;
+    .locals 2
+
+    :try_start_0
+    invoke-static {p0}, Lcom/bossalien/racer01/ModMenu;->nativeGetUpgradeName(I)Ljava/lang/String;
+    move-result-object v0
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    return-object v0
+
+    :catch_0
+    move-exception v0
+    const/4 v0, 0x0
+    return-object v0
+.end method
+
+
+.method private static callNativeGetUpgradeLevel(I)I
+    .locals 2
+
+    :try_start_0
+    invoke-static {p0}, Lcom/bossalien/racer01/ModMenu;->nativeGetUpgradeLevel(I)I
+    move-result v0
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    return v0
+
+    :catch_0
+    move-exception v0
+    const/4 v0, 0x0
+    return v0
+.end method
+
+
+.method private static callNativeSetUpgradeLevel(II)V
+    .locals 1
+
+    :try_start_0
+    invoke-static {p0, p1}, Lcom/bossalien/racer01/ModMenu;->nativeSetUpgradeLevel(II)V
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    goto :done
+
+    :catch_0
+    move-exception v0
+
+    :done
+    return-void
+.end method
+
+
+.method private static callNativeGiveAllUpgrades()V
+    .locals 1
+
+    :try_start_0
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->nativeGiveAllUpgrades()V
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    goto :done
+
+    :catch_0
+    move-exception v0
+
+    :done
+    return-void
+.end method
+
+
+.method private static callNativeRevokeAllUpgrades()V
+    .locals 1
+
+    :try_start_0
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->nativeRevokeAllUpgrades()V
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    goto :done
+
+    :catch_0
+    move-exception v0
+
+    :done
+    return-void
+.end method
+
+
+.method private static callNativeGiveAllCarsUpgrades()V
+    .locals 1
+
+    :try_start_0
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->nativeGiveAllCarsUpgrades()V
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    goto :done
+
+    :catch_0
+    move-exception v0
+
+    :done
+    return-void
+.end method
+
+
+.method private static callNativeRevokeAllCarsUpgrades()V
+    .locals 1
+
+    :try_start_0
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->nativeRevokeAllCarsUpgrades()V
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    goto :done
+
+    :catch_0
+    move-exception v0
+
+    :done
+    return-void
+.end method
+
+
+.method private static callNativeGetSelectedCarName()Ljava/lang/String;
+    .locals 2
+
+    :try_start_0
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->nativeGetSelectedCarName()Ljava/lang/String;
+    move-result-object v0
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    return-object v0
+
+    :catch_0
+    move-exception v0
+    const/4 v0, 0x0
+    return-object v0
+.end method
+
+
+# small UI helpers
+.method private dp(I)I
+    .locals 2
+
+    int-to-float v0, p1
+
+    iget v1, p0, Lcom/bossalien/racer01/ModMenu;->density:F
+    mul-float/2addr v0, v1
+
+    const/high16 v1, 0x3f000000
+    add-float/2addr v0, v1
+
+    float-to-int v0, v0
+
+    return v0
+.end method
+
+
+.method private makeRoundBg(II)Landroid/graphics/drawable/GradientDrawable;
+    .locals 3
+
+    new-instance v0, Landroid/graphics/drawable/GradientDrawable;
+    invoke-direct {v0}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
+
+    invoke-virtual {v0, p1}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
+
+    const/16 v1, 0x8
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+
+    int-to-float v1, v1
+    invoke-virtual {v0, v1}, Landroid/graphics/drawable/GradientDrawable;->setCornerRadius(F)V
+
+    const/4 v2, 0x1
+    invoke-direct {p0, v2}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v2
+
+    invoke-virtual {v0, v2, p2}, Landroid/graphics/drawable/GradientDrawable;->setStroke(II)V
+
+    return-object v0
+.end method
+
+
+.method private makeButton(Ljava/lang/String;)Landroid/widget/Button;
+    .locals 8
+
+    new-instance v0, Landroid/widget/Button;
+
+    iget-object v1, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    invoke-direct {v0, v1}, Landroid/widget/Button;-><init>(Landroid/content/Context;)V
+
+    invoke-virtual {v0, p1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    const/4 v1, -0x1
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setTextColor(I)V
+
+    const/high16 v1, 0x41600000
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setTextSize(F)V
+
+    const/16 v1, 0x6
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v2
+
+    const/4 v1, 0x2
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v3
+
+    invoke-virtual {v0, v2, v3, v2, v3}, Landroid/view/View;->setPadding(IIII)V
+
+    const v4, -584699336
+
+    const v5, -16718337
+    invoke-direct {p0, v4, v5}, Lcom/bossalien/racer01/ModMenu;->makeRoundBg(II)Landroid/graphics/drawable/GradientDrawable;
+    move-result-object v6
+
+    invoke-virtual {v0, v6}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
+
+    return-object v0
+.end method
+
+
+.method private makeSmallButton(Ljava/lang/String;)Landroid/widget/Button;
+    .locals 3
+
+    invoke-direct {p0, p1}, Lcom/bossalien/racer01/ModMenu;->makeButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v0
+
+    const/high16 v1, 0x41200000
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setTextSize(F)V
+
+    const/16 v1, 0x6
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+
+    const/4 v2, 0x2
+    invoke-direct {p0, v2}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v2
+
+    invoke-virtual {v0, v1, v2, v1, v2}, Landroid/view/View;->setPadding(IIII)V
+
+    const/16 v1, 0x24
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+
+    invoke-virtual {v0, v1}, Landroid/view/View;->setMinimumWidth(I)V
+
+    const/16 v1, 0x1a
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+
+    invoke-virtual {v0, v1}, Landroid/view/View;->setMinimumHeight(I)V
+
+    return-object v0
+.end method
+
+
+.method private makeRow()Landroid/widget/LinearLayout;
+    .locals 2
+
+    new-instance v0, Landroid/widget/LinearLayout;
+
+    iget-object v1, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    invoke-direct {v0, v1}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+
+    const/4 v1, 0x0
+    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setOrientation(I)V
+
+    return-object v0
+.end method
+
+
+.method private addWeightedView(Landroid/view/ViewGroup;Landroid/view/View;F)V
+    .locals 4
+
+    new-instance v0, Landroid/widget/LinearLayout$LayoutParams;
+    const/4 v1, 0x0
+    const/4 v2, -0x2
+    invoke-direct {v0, v1, v2, p3}, Landroid/widget/LinearLayout$LayoutParams;-><init>(IIF)V
+
+    const/4 v1, 0x2
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+
+    const/4 v2, 0x0
+    invoke-virtual {v0, v1, v2, v1, v2}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
+
+    invoke-virtual {p1, p2, v0}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    return-void
+.end method
+
+
+.method private addWrapView(Landroid/view/ViewGroup;Landroid/view/View;)V
+    .locals 4
+
+    new-instance v0, Landroid/widget/LinearLayout$LayoutParams;
+    const/4 v1, -0x2
+    invoke-direct {v0, v1, v1}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+
+    const/4 v1, 0x2
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+
+    const/4 v2, 0x0
+    invoke-virtual {v0, v1, v2, v1, v2}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
+
+    invoke-virtual {p1, p2, v0}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    return-void
+.end method
+
+
+.method private addFullWidthView(Landroid/view/ViewGroup;Landroid/view/View;)V
+    .locals 4
+
+    new-instance v0, Landroid/widget/LinearLayout$LayoutParams;
+    const/4 v1, -0x1
+    const/4 v2, -0x2
+    invoke-direct {v0, v1, v2}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+
+    const/4 v1, 0x2
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+
+    const/4 v2, 0x1
+    invoke-direct {p0, v2}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v2
+
+    invoke-virtual {v0, v1, v2, v1, v2}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
+
+    invoke-virtual {p1, p2, v0}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    return-void
+.end method
+
+
+.method private createFloatingButton()V
+    .locals 6
+
+    const-string v0, "MOD"
+    invoke-direct {p0, v0}, Lcom/bossalien/racer01/ModMenu;->makeButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v0
+
+    iput-object v0, p0, Lcom/bossalien/racer01/ModMenu;->floatingButton:Landroid/widget/Button;
+
+    const v1, -585800256
+
+    const v2, -16718337
+    invoke-direct {p0, v1, v2}, Lcom/bossalien/racer01/ModMenu;->makeRoundBg(II)Landroid/graphics/drawable/GradientDrawable;
+    move-result-object v1
+
+    invoke-virtual {v0, v1}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
+
+    sget-object v1, Landroid/graphics/Typeface;->DEFAULT_BOLD:Landroid/graphics/Typeface;
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setTypeface(Landroid/graphics/Typeface;)V
+
+    const/16 v1, 0x8
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v2
+
+    const/16 v1, 0x4
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v3
+
+    invoke-virtual {v0, v2, v3, v2, v3}, Landroid/view/View;->setPadding(IIII)V
+
+    const/16 v1, 0x34
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+
+    invoke-virtual {v0, v1}, Landroid/view/View;->setMinimumWidth(I)V
+
+    const/16 v1, 0x24
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+
+    invoke-virtual {v0, v1}, Landroid/view/View;->setMinimumHeight(I)V
+
+    const/4 v1, 0x1
+    invoke-virtual {v0, v1}, Landroid/view/View;->setClickable(Z)V
+
+    invoke-virtual {v0, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+    invoke-virtual {v0, p0}, Landroid/view/View;->setOnTouchListener(Landroid/view/View$OnTouchListener;)V
+
+    return-void
+.end method
+
+
+.method private createPanel()V
+    .locals 14
+
+    new-instance v0, Landroid/widget/LinearLayout;
+
+    iget-object v1, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    invoke-direct {v0, v1}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+
+    const/4 v1, 0x1
+    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setOrientation(I)V
+
+    const v1, -300279270
+
+    const v2, -16718337
+    invoke-direct {p0, v1, v2}, Lcom/bossalien/racer01/ModMenu;->makeRoundBg(II)Landroid/graphics/drawable/GradientDrawable;
+    move-result-object v1
+
+    invoke-virtual {v0, v1}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
+
+    const/16 v1, 0xc
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+
+    invoke-virtual {v0, v1, v1, v1, v1}, Landroid/view/View;->setPadding(IIII)V
+
+    iput-object v0, p0, Lcom/bossalien/racer01/ModMenu;->panel:Landroid/widget/LinearLayout;
+
+    const/16 v1, 0x8
+    invoke-virtual {v0, v1}, Landroid/view/View;->setVisibility(I)V
+
+    # Title
+    new-instance v1, Landroid/widget/TextView;
+
+    iget-object v2, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    invoke-direct {v1, v2}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
+
+    const-string v2, "CSR MOD MENU"
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    const/high16 v2, 0x41800000
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setTextSize(F)V
+
+    const v2, -16718337
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setTextColor(I)V
+
+    sget-object v2, Landroid/graphics/Typeface;->DEFAULT_BOLD:Landroid/graphics/Typeface;
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setTypeface(Landroid/graphics/Typeface;)V
+
+    const/4 v2, 0x0
+    const/16 v3, 0x6
+    invoke-direct {p0, v3}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v3
+
+    invoke-virtual {v1, v2, v2, v2, v3}, Landroid/view/View;->setPadding(IIII)V
+
+    invoke-virtual {v0, v1}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
+
+    # Status
+    new-instance v1, Landroid/widget/TextView;
+
+    iget-object v2, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    invoke-direct {v1, v2}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
+
+    const-string v2, "native=...  flags=0x0"
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    const/high16 v2, 0x41300000
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setTextSize(F)V
+
+    const v2, -5592406
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setTextColor(I)V
+
+    const/4 v2, 0x0
+    const/16 v3, 0x8
+    invoke-direct {p0, v3}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v3
+
+    invoke-virtual {v1, v2, v2, v2, v3}, Landroid/view/View;->setPadding(IIII)V
+
+    iput-object v1, p0, Lcom/bossalien/racer01/ModMenu;->statusView:Landroid/widget/TextView;
+
+    invoke-virtual {v0, v1}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
+
+    # Checkboxes array (5 main toggles)
+    const/4 v1, 0x5
+    new-array v5, v1, [Landroid/widget/CheckBox;
+
+    iput-object v5, p0, Lcom/bossalien/racer01/ModMenu;->cbs:[Landroid/widget/CheckBox;
+
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->readConfigMask()I
+    move-result v2
+
+    # Restore saved flags into native lib if it is loaded
+    sget-boolean v4, Lcom/bossalien/racer01/ModMenu;->sNativeLoaded:Z
+    if-eqz v4, :after_restore
+
+    const/4 v4, 0x0
+
+    :restore_loop
+    const/4 v6, 0x5
+    if-ge v4, v6, :after_restore
+
+    sget-object v6, Lcom/bossalien/racer01/ModMenu;->IDS:[I
+    aget v6, v6, v4
+
+    const/4 v3, 0x1
+    shl-int v3, v3, v6
+    and-int v3, v2, v3
+    if-eqz v3, :restore_next
+
+    const/4 v7, 0x1
+    invoke-static {v6, v7}, Lcom/bossalien/racer01/ModMenu;->callNativeSetFlag(II)V
+
+    :restore_next
+    add-int/lit8 v4, v4, 0x1
+    goto :restore_loop
+
+    :after_restore
+    # Build checkboxes
+    const/4 v4, 0x0
+
+    :cb_loop
+    const/4 v6, 0x5
+    if-ge v4, v6, :cb_done
+
+    new-instance v7, Landroid/widget/CheckBox;
+
+    iget-object v6, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    invoke-direct {v7, v6}, Landroid/widget/CheckBox;-><init>(Landroid/content/Context;)V
+
+    sget-object v6, Lcom/bossalien/racer01/ModMenu;->LABELS:[Ljava/lang/String;
+    aget-object v6, v6, v4
+    invoke-virtual {v7, v6}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    const/4 v6, -0x1
+    invoke-virtual {v7, v6}, Landroid/widget/TextView;->setTextColor(I)V
+
+    const/high16 v6, 0x41600000
+    invoke-virtual {v7, v6}, Landroid/widget/TextView;->setTextSize(F)V
+
+    const v6, -16718337
+    invoke-static {v6}, Landroid/content/res/ColorStateList;->valueOf(I)Landroid/content/res/ColorStateList;
+    move-result-object v6
+
+    invoke-virtual {v7, v6}, Landroid/widget/CompoundButton;->setButtonTintList(Landroid/content/res/ColorStateList;)V
+
+    # Initial checked state
+    sget-boolean v6, Lcom/bossalien/racer01/ModMenu;->sNativeLoaded:Z
+    if-eqz v6, :use_cfg_state
+
+    sget-object v6, Lcom/bossalien/racer01/ModMenu;->IDS:[I
+    aget v6, v6, v4
+    invoke-static {v6}, Lcom/bossalien/racer01/ModMenu;->callNativeGetFlag(I)I
+    move-result v6
+    goto :got_state
+
+    :use_cfg_state
+    sget-object v6, Lcom/bossalien/racer01/ModMenu;->IDS:[I
+    aget v6, v6, v4
+    const/4 v8, 0x1
+    shl-int v6, v8, v6
+    and-int v6, v2, v6
+
+    :got_state
+    if-eqz v6, :set_unchecked
+
+    const/4 v8, 0x1
+    goto :do_set_checked
+
+    :set_unchecked
+    const/4 v8, 0x0
+
+    :do_set_checked
+    invoke-virtual {v7, v8}, Landroid/widget/CompoundButton;->setChecked(Z)V
+
+    invoke-virtual {v7, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    aput-object v7, v5, v4
+
+    invoke-virtual {v0, v7}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
+
+    add-int/lit8 v4, v4, 0x1
+    goto :cb_loop
+
+    :cb_done
+    # Row 1: ALL ON / ALL OFF
+    new-instance v10, Landroid/widget/LinearLayout;
+
+    iget-object v6, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    invoke-direct {v10, v6}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+
+    const/4 v6, 0x0
+    invoke-virtual {v10, v6}, Landroid/widget/LinearLayout;->setOrientation(I)V
+
+    const-string v6, "ALL ON"
+    invoke-direct {p0, v6}, Lcom/bossalien/racer01/ModMenu;->makeButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v11
+
+    iput-object v11, p0, Lcom/bossalien/racer01/ModMenu;->btnAllOn:Landroid/widget/Button;
+
+    invoke-virtual {v11, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    const/high16 v12, 0x3f800000
+    invoke-direct {p0, v10, v11, v12}, Lcom/bossalien/racer01/ModMenu;->addWeightedView(Landroid/view/ViewGroup;Landroid/view/View;F)V
+
+    const-string v6, "ALL OFF"
+    invoke-direct {p0, v6}, Lcom/bossalien/racer01/ModMenu;->makeButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v11
+
+    iput-object v11, p0, Lcom/bossalien/racer01/ModMenu;->btnAllOff:Landroid/widget/Button;
+
+    invoke-virtual {v11, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    invoke-direct {p0, v10, v11, v12}, Lcom/bossalien/racer01/ModMenu;->addWeightedView(Landroid/view/ViewGroup;Landroid/view/View;F)V
+
+    invoke-virtual {v0, v10}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
+
+    # Row 2: RESOURCES / CLOSE
+    new-instance v10, Landroid/widget/LinearLayout;
+
+    iget-object v6, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    invoke-direct {v10, v6}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+
+    const/4 v6, 0x0
+    invoke-virtual {v10, v6}, Landroid/widget/LinearLayout;->setOrientation(I)V
+
+    const-string v6, "RESOURCES"
+    invoke-direct {p0, v6}, Lcom/bossalien/racer01/ModMenu;->makeButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v11
+
+    iput-object v11, p0, Lcom/bossalien/racer01/ModMenu;->btnResources:Landroid/widget/Button;
+
+    invoke-virtual {v11, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    invoke-direct {p0, v10, v11, v12}, Lcom/bossalien/racer01/ModMenu;->addWeightedView(Landroid/view/ViewGroup;Landroid/view/View;F)V
+
+    const-string v6, "CLOSE"
+    invoke-direct {p0, v6}, Lcom/bossalien/racer01/ModMenu;->makeButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v11
+
+    iput-object v11, p0, Lcom/bossalien/racer01/ModMenu;->btnClose:Landroid/widget/Button;
+
+    invoke-virtual {v11, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    invoke-direct {p0, v10, v11, v12}, Lcom/bossalien/racer01/ModMenu;->addWeightedView(Landroid/view/ViewGroup;Landroid/view/View;F)V
+
+    invoke-virtual {v0, v10}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
+
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->updateStatus()V
+
+    return-void
+.end method
+
+
+.method private createResourcePanel()V
+    .locals 12
+
+    new-instance v0, Landroid/widget/LinearLayout;
+
+    iget-object v1, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    invoke-direct {v0, v1}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+
+    const/4 v1, 0x1
+    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setOrientation(I)V
+
+    const v1, -300279270
+    const v2, -16718337
+    invoke-direct {p0, v1, v2}, Lcom/bossalien/racer01/ModMenu;->makeRoundBg(II)Landroid/graphics/drawable/GradientDrawable;
+    move-result-object v1
+
+    invoke-virtual {v0, v1}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
+
+    const/16 v1, 0xc
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+
+    invoke-virtual {v0, v1, v1, v1, v1}, Landroid/view/View;->setPadding(IIII)V
+
+    iput-object v0, p0, Lcom/bossalien/racer01/ModMenu;->resourcePanel:Landroid/widget/LinearLayout;
+
+    const/16 v1, 0x8
+    invoke-virtual {v0, v1}, Landroid/view/View;->setVisibility(I)V
+
+    # Title
+    new-instance v1, Landroid/widget/TextView;
+
+    iget-object v2, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    invoke-direct {v1, v2}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
+
+    const-string v2, "RESOURCE MANAGER"
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    const/high16 v2, 0x41800000
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setTextSize(F)V
+
+    const v2, -16718337
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setTextColor(I)V
+
+    sget-object v2, Landroid/graphics/Typeface;->DEFAULT_BOLD:Landroid/graphics/Typeface;
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setTypeface(Landroid/graphics/Typeface;)V
+
+    const/4 v2, 0x0
+    const/16 v3, 0x6
+    invoke-direct {p0, v3}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v3
+
+    invoke-virtual {v1, v2, v2, v2, v3}, Landroid/view/View;->setPadding(IIII)V
+
+    invoke-virtual {v0, v1}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
+
+    # Resource status
+    new-instance v1, Landroid/widget/TextView;
+
+    iget-object v2, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    invoke-direct {v1, v2}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
+
+    const-string v2, "native=..."
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    const/high16 v2, 0x41300000
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setTextSize(F)V
+
+    const v2, -5592406
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setTextColor(I)V
+
+    const/4 v2, 0x0
+    const/16 v3, 0x8
+    invoke-direct {p0, v3}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v3
+
+    invoke-virtual {v1, v2, v2, v2, v3}, Landroid/view/View;->setPadding(IIII)V
+
+    iput-object v1, p0, Lcom/bossalien/racer01/ModMenu;->resourceStatusView:Landroid/widget/TextView;
+
+    invoke-virtual {v0, v1}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
+
+    # Tabs row: CARS / UPGRADES
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeRow()Landroid/widget/LinearLayout;
+    move-result-object v4
+
+    const-string v5, "CARS"
+    invoke-direct {p0, v5}, Lcom/bossalien/racer01/ModMenu;->makeButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v5
+
+    iput-object v5, p0, Lcom/bossalien/racer01/ModMenu;->btnResCars:Landroid/widget/Button;
+
+    invoke-virtual {v5, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    const/high16 v6, 0x3f800000
+    invoke-direct {p0, v4, v5, v6}, Lcom/bossalien/racer01/ModMenu;->addWeightedView(Landroid/view/ViewGroup;Landroid/view/View;F)V
+
+    const-string v5, "UPGRADES"
+    invoke-direct {p0, v5}, Lcom/bossalien/racer01/ModMenu;->makeButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v5
+
+    iput-object v5, p0, Lcom/bossalien/racer01/ModMenu;->btnResUpgrades:Landroid/widget/Button;
+
+    invoke-virtual {v5, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    invoke-direct {p0, v4, v5, v6}, Lcom/bossalien/racer01/ModMenu;->addWeightedView(Landroid/view/ViewGroup;Landroid/view/View;F)V
+
+    invoke-virtual {v0, v4}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
+
+    # Tab controls container
+    new-instance v4, Landroid/widget/LinearLayout;
+
+    iget-object v5, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    invoke-direct {v4, v5}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+
+    const/4 v5, 0x1
+    invoke-virtual {v4, v5}, Landroid/widget/LinearLayout;->setOrientation(I)V
+
+    iput-object v4, p0, Lcom/bossalien/racer01/ModMenu;->resourceControls:Landroid/widget/LinearLayout;
+
+    invoke-virtual {v0, v4}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
+
+    # ScrollView content area (fixed 320dp height)
+    new-instance v4, Landroid/widget/ScrollView;
+
+    iget-object v5, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    invoke-direct {v4, v5}, Landroid/widget/ScrollView;-><init>(Landroid/content/Context;)V
+
+    iput-object v4, p0, Lcom/bossalien/racer01/ModMenu;->resourceScroll:Landroid/widget/ScrollView;
+
+    const/4 v5, -0x1
+    const/16 v6, 0x140
+    invoke-direct {p0, v6}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v6
+
+    new-instance v7, Landroid/widget/LinearLayout$LayoutParams;
+    invoke-direct {v7, v5, v6}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+
+    invoke-virtual {v0, v4, v7}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    # Scroll content LinearLayout
+    new-instance v5, Landroid/widget/LinearLayout;
+
+    iget-object v6, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    invoke-direct {v5, v6}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+
+    const/4 v6, 0x1
+    invoke-virtual {v5, v6}, Landroid/widget/LinearLayout;->setOrientation(I)V
+
+    iput-object v5, p0, Lcom/bossalien/racer01/ModMenu;->resourceContent:Landroid/widget/LinearLayout;
+
+    new-instance v7, Landroid/widget/FrameLayout$LayoutParams;
+    const/4 v8, -0x1
+    const/4 v9, -0x2
+    invoke-direct {v7, v8, v9}, Landroid/widget/FrameLayout$LayoutParams;-><init>(II)V
+
+    invoke-virtual {v4, v5, v7}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    # Bottom row: BACK / CLOSE
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeRow()Landroid/widget/LinearLayout;
+    move-result-object v4
+
+    const-string v5, "BACK"
+    invoke-direct {p0, v5}, Lcom/bossalien/racer01/ModMenu;->makeButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v5
+
+    iput-object v5, p0, Lcom/bossalien/racer01/ModMenu;->btnResBack:Landroid/widget/Button;
+
+    invoke-virtual {v5, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    const/high16 v6, 0x3f800000
+    invoke-direct {p0, v4, v5, v6}, Lcom/bossalien/racer01/ModMenu;->addWeightedView(Landroid/view/ViewGroup;Landroid/view/View;F)V
+
+    const-string v5, "CLOSE"
+    invoke-direct {p0, v5}, Lcom/bossalien/racer01/ModMenu;->makeButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v5
+
+    iput-object v5, p0, Lcom/bossalien/racer01/ModMenu;->btnResClose:Landroid/widget/Button;
+
+    invoke-virtual {v5, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    invoke-direct {p0, v4, v5, v6}, Lcom/bossalien/racer01/ModMenu;->addWeightedView(Landroid/view/ViewGroup;Landroid/view/View;F)V
+
+    invoke-virtual {v0, v4}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
+
+    return-void
+.end method
+
+
+.method private buildUi()V
+    .locals 12
+
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    if-eqz v0, :ret
+
+    invoke-virtual {v0}, Landroid/app/Activity;->getResources()Landroid/content/res/Resources;
+    move-result-object v1
+
+    invoke-virtual {v1}, Landroid/content/res/Resources;->getDisplayMetrics()Landroid/util/DisplayMetrics;
+    move-result-object v1
+
+    iget v1, v1, Landroid/util/DisplayMetrics;->density:F
+    iput v1, p0, Lcom/bossalien/racer01/ModMenu;->density:F
+
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->createFloatingButton()V
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->createPanel()V
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->createResourcePanel()V
+
+    # Main panel LayoutParams (width 240dp, height wrap, top-left offset)
+    const/16 v1, 0xf0
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+
+    const/4 v2, -0x2
+    new-instance v3, Landroid/widget/FrameLayout$LayoutParams;
+    invoke-direct {v3, v1, v2}, Landroid/widget/FrameLayout$LayoutParams;-><init>(II)V
+
+    const/16 v1, 0x33
+    iput v1, v3, Landroid/widget/FrameLayout$LayoutParams;->gravity:I
+
+    const/16 v1, 0x8
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v4
+
+    const/16 v1, 0x38
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v5
+
+    const/4 v6, 0x0
+    invoke-virtual {v3, v4, v5, v6, v6}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
+
+    iget-object v7, p0, Lcom/bossalien/racer01/ModMenu;->panel:Landroid/widget/LinearLayout;
+
+    iget-object v8, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    invoke-virtual {v8, v7, v3}, Landroid/app/Activity;->addContentView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    # Resource panel LayoutParams (same top-left and width)
+    const/16 v1, 0xf0
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+
+    new-instance v3, Landroid/widget/FrameLayout$LayoutParams;
+    invoke-direct {v3, v1, v2}, Landroid/widget/FrameLayout$LayoutParams;-><init>(II)V
+
+    const/16 v1, 0x33
+    iput v1, v3, Landroid/widget/FrameLayout$LayoutParams;->gravity:I
+
+    invoke-virtual {v3, v4, v5, v6, v6}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
+
+    iget-object v7, p0, Lcom/bossalien/racer01/ModMenu;->resourcePanel:Landroid/widget/LinearLayout;
+
+    invoke-virtual {v8, v7, v3}, Landroid/app/Activity;->addContentView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    # Floating button LayoutParams (wrap, wrap, top-left 8dp)
+    new-instance v3, Landroid/widget/FrameLayout$LayoutParams;
+    invoke-direct {v3, v2, v2}, Landroid/widget/FrameLayout$LayoutParams;-><init>(II)V
+
+    const/16 v1, 0x33
+    iput v1, v3, Landroid/widget/FrameLayout$LayoutParams;->gravity:I
+
+    invoke-virtual {v3, v4, v4, v6, v6}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
+
+    iget-object v7, p0, Lcom/bossalien/racer01/ModMenu;->floatingButton:Landroid/widget/Button;
+    invoke-virtual {v8, v7, v3}, Landroid/app/Activity;->addContentView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    :ret
+    return-void
+.end method
+
+
+.method private readConfigMask()I
+    .locals 7
+
+    const/4 v0, 0x0
+
+    iget-object v1, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    if-eqz v1, :ret
+
+    invoke-virtual {v1}, Landroid/app/Activity;->getFilesDir()Ljava/io/File;
+    move-result-object v1
+    if-eqz v1, :ret
+
+    new-instance v2, Ljava/io/File;
+    const-string v3, "modmenu.cfg"
+    invoke-direct {v2, v1, v3}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v2}, Ljava/io/File;->exists()Z
+    move-result v3
+    if-eqz v3, :ret
+
+    :try_start_0
+    new-instance v3, Ljava/io/BufferedReader;
+    new-instance v4, Ljava/io/FileReader;
+    invoke-direct {v4, v2}, Ljava/io/FileReader;-><init>(Ljava/io/File;)V
+    invoke-direct {v3, v4}, Ljava/io/BufferedReader;-><init>(Ljava/io/Reader;)V
+
+    :loop
+    invoke-virtual {v3}, Ljava/io/BufferedReader;->readLine()Ljava/lang/String;
+    move-result-object v4
+
+    if-eqz v4, :close
+
+    const-string v5, "flags="
+    invoke-virtual {v4, v5}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+    move-result v5
+    if-eqz v5, :next
+
+    const/4 v5, 0x6
+    invoke-virtual {v4, v5}, Ljava/lang/String;->substring(I)Ljava/lang/String;
+    move-result-object v4
+
+    invoke-virtual {v4}, Ljava/lang/String;->trim()Ljava/lang/String;
+    move-result-object v4
+
+    invoke-static {v4}, Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I
+    move-result v0
+
+    const/16 v5, 0x79
+    and-int/2addr v0, v5
+
+    goto :close
+
+    :next
+    goto :loop
+
+    :close
+    invoke-virtual {v3}, Ljava/io/BufferedReader;->close()V
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    goto :ret
+
+    :catch_0
+    move-exception v1
+
+    :ret
+    return v0
+.end method
+
+
+.method private saveConfig()V
+    .locals 10
+
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    if-eqz v0, :ret
+
+    iget-object v1, p0, Lcom/bossalien/racer01/ModMenu;->cbs:[Landroid/widget/CheckBox;
+    if-eqz v1, :ret
+
+    :try_start_0
+    new-instance v2, Ljava/lang/StringBuilder;
+    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
+
+    const/4 v3, 0x0
+    const/4 v4, 0x0
+
+    :loop
+    const/4 v8, 0x5
+    if-ge v3, v8, :after_loop
+
+    sget-object v8, Lcom/bossalien/racer01/ModMenu;->KEYS:[Ljava/lang/String;
+    aget-object v7, v8, v3
+    invoke-virtual {v2, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const/16 v7, 0x3d
+    invoke-virtual {v2, v7}, Ljava/lang/StringBuilder;->append(C)Ljava/lang/StringBuilder;
+
+    aget-object v7, v1, v3
+    invoke-virtual {v7}, Landroid/widget/CompoundButton;->isChecked()Z
+    move-result v7
+
+    if-eqz v7, :cond_zero
+
+    sget-object v8, Lcom/bossalien/racer01/ModMenu;->IDS:[I
+    aget v6, v8, v3
+    const/4 v8, 0x1
+    shl-int v8, v8, v6
+    or-int v4, v4, v8
+    const-string v5, "1\n"
+    goto :do_append
+
+    :cond_zero
+    const-string v5, "0\n"
+
+    :do_append
+    invoke-virtual {v2, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    add-int/lit8 v3, v3, 0x1
+    goto :loop
+
+    :after_loop
+    const-string v7, "flags="
+    invoke-virtual {v2, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-static {v4}, Ljava/lang/Integer;->toString(I)Ljava/lang/String;
+    move-result-object v7
+    invoke-virtual {v2, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const-string v7, "\n"
+    invoke-virtual {v2, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v2
+
+    invoke-virtual {v0}, Landroid/app/Activity;->getFilesDir()Ljava/io/File;
+    move-result-object v0
+
+    new-instance v3, Ljava/io/File;
+    const-string v7, "modmenu.cfg"
+    invoke-direct {v3, v0, v7}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    new-instance v4, Ljava/io/FileOutputStream;
+    invoke-direct {v4, v3}, Ljava/io/FileOutputStream;-><init>(Ljava/io/File;)V
+
+    const-string v7, "UTF-8"
+    invoke-virtual {v2, v7}, Ljava/lang/String;->getBytes(Ljava/lang/String;)[B
+    move-result-object v2
+
+    invoke-virtual {v4, v2}, Ljava/io/FileOutputStream;->write([B)V
+    invoke-virtual {v4}, Ljava/io/FileOutputStream;->flush()V
+    invoke-virtual {v4}, Ljava/io/FileOutputStream;->close()V
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    goto :ret
+
+    :catch_0
+    move-exception v0
+
+    :ret
+    return-void
+.end method
+
+
+.method private updateStatus()V
+    .locals 7
+
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->statusView:Landroid/widget/TextView;
+    if-eqz v0, :ret
+
+    iget-object v1, p0, Lcom/bossalien/racer01/ModMenu;->cbs:[Landroid/widget/CheckBox;
+    if-eqz v1, :ret
+
+    const/4 v2, 0x0
+    const/4 v3, 0x0
+
+    :loop
+    const/4 v4, 0x5
+    if-ge v2, v4, :done
+
+    aget-object v4, v1, v2
+    invoke-virtual {v4}, Landroid/widget/CompoundButton;->isChecked()Z
+    move-result v4
+    if-eqz v4, :next
+
+    sget-object v4, Lcom/bossalien/racer01/ModMenu;->IDS:[I
+    aget v4, v4, v2
+    const/4 v5, 0x1
+    shl-int v4, v5, v4
+    or-int v3, v3, v4
+
+    :next
+    add-int/lit8 v2, v2, 0x1
+    goto :loop
+
+    :done
+    new-instance v4, Ljava/lang/StringBuilder;
+    invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v5, "native="
+    invoke-virtual {v4, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    sget-boolean v5, Lcom/bossalien/racer01/ModMenu;->sNativeLoaded:Z
+    if-eqz v5, :native_off
+
+    const-string v5, "OK"
+    goto :got_native
+
+    :native_off
+    const-string v5, "OFF"
+
+    :got_native
+    invoke-virtual {v4, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const-string v5, "  flags=0x"
+    invoke-virtual {v4, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-static {v3}, Ljava/lang/Integer;->toHexString(I)Ljava/lang/String;
+    move-result-object v5
+    invoke-virtual {v4, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v4}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v4
+
+    invoke-virtual {v0, v4}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    :ret
+    return-void
+.end method
+
+
+.method private updateResourceStatus()V
+    .locals 6
+
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->resourceStatusView:Landroid/widget/TextView;
+    if-eqz v0, :ret
+
+    new-instance v1, Ljava/lang/StringBuilder;
+    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v2, "native="
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    sget-boolean v2, Lcom/bossalien/racer01/ModMenu;->sNativeLoaded:Z
+    if-eqz v2, :not_loaded
+
+    const-string v2, "OK"
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const-string v2, "  cars="
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->callNativeGetCarCount()I
+    move-result v3
+    invoke-virtual {v1, v3}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    const-string v2, "  upgrades="
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->callNativeGetUpgradeCount()I
+    move-result v3
+    invoke-virtual {v1, v3}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    const-string v2, "  car="
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->callNativeGetSelectedCarName()Ljava/lang/String;
+    move-result-object v3
+    if-nez v3, :sel_ok
+
+    const-string v3, "Unknown"
+
+    :sel_ok
+    invoke-virtual {v1, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    goto :done
+
+    :not_loaded
+    const-string v2, "OFF  (resource actions disabled)"
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    :done
+    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v1
+
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    :ret
+    return-void
+.end method
+
+
+.method private setAll(Z)V
+    .locals 5
+
+    const/4 v0, 0x0
+
+    :loop
+    const/4 v1, 0x5
+    if-ge v0, v1, :done
+
+    iget-object v1, p0, Lcom/bossalien/racer01/ModMenu;->cbs:[Landroid/widget/CheckBox;
+    aget-object v2, v1, v0
+
+    invoke-virtual {v2, p1}, Landroid/widget/CompoundButton;->setChecked(Z)V
+
+    if-eqz p1, :zero
+
+    const/4 v3, 0x1
+    goto :got_val
+
+    :zero
+    const/4 v3, 0x0
+
+    :got_val
+    sget-object v4, Lcom/bossalien/racer01/ModMenu;->IDS:[I
+    aget v4, v4, v0
+    invoke-static {v4, v3}, Lcom/bossalien/racer01/ModMenu;->callNativeSetFlag(II)V
+
+    add-int/lit8 v0, v0, 0x1
+    goto :loop
+
+    :done
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->saveConfig()V
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->updateStatus()V
+    return-void
+.end method
+
+
+.method private togglePanel()V
+    .locals 3
+
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->panel:Landroid/widget/LinearLayout;
+    if-eqz v0, :ret
+
+    iget-object v1, p0, Lcom/bossalien/racer01/ModMenu;->resourcePanel:Landroid/widget/LinearLayout;
+
+    iget-boolean v2, p0, Lcom/bossalien/racer01/ModMenu;->panelVisible:Z
+    if-nez v2, :hide
+
+    iget-boolean v2, p0, Lcom/bossalien/racer01/ModMenu;->resourceVisible:Z
+    if-nez v2, :hide
+
+    # Show main panel, hide resource panel
+    const/4 v2, 0x0
+    invoke-virtual {v0, v2}, Landroid/view/View;->setVisibility(I)V
+
+    const/4 v2, 0x1
+    iput-boolean v2, p0, Lcom/bossalien/racer01/ModMenu;->panelVisible:Z
+
+    if-eqz v1, :show_done
+
+    const/16 v2, 0x8
+    invoke-virtual {v1, v2}, Landroid/view/View;->setVisibility(I)V
+
+    const/4 v2, 0x0
+    iput-boolean v2, p0, Lcom/bossalien/racer01/ModMenu;->resourceVisible:Z
+
+    :show_done
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->updateStatus()V
+    return-void
+
+    :hide
+    const/16 v2, 0x8
+    invoke-virtual {v0, v2}, Landroid/view/View;->setVisibility(I)V
+
+    const/4 v2, 0x0
+    iput-boolean v2, p0, Lcom/bossalien/racer01/ModMenu;->panelVisible:Z
+
+    if-eqz v1, :ret
+
+    const/16 v2, 0x8
+    invoke-virtual {v1, v2}, Landroid/view/View;->setVisibility(I)V
+
+    const/4 v2, 0x0
+    iput-boolean v2, p0, Lcom/bossalien/racer01/ModMenu;->resourceVisible:Z
+
+    :ret
+    return-void
+.end method
+
+
+.method private hidePanel()V
+    .locals 3
+
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->panel:Landroid/widget/LinearLayout;
+    const/16 v2, 0x8
+
+    if-eqz v0, :main_gone
+
+    invoke-virtual {v0, v2}, Landroid/view/View;->setVisibility(I)V
+
+    :main_gone
+    const/4 v1, 0x0
+    iput-boolean v1, p0, Lcom/bossalien/racer01/ModMenu;->panelVisible:Z
+
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->resourcePanel:Landroid/widget/LinearLayout;
+    if-eqz v0, :ret
+
+    invoke-virtual {v0, v2}, Landroid/view/View;->setVisibility(I)V
+
+    iput-boolean v1, p0, Lcom/bossalien/racer01/ModMenu;->resourceVisible:Z
+
+    :ret
+    return-void
+.end method
+
+
+.method private showResourcePanel()V
+    .locals 3
+
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->resourcePanel:Landroid/widget/LinearLayout;
+    if-eqz v0, :ret
+
+    iget-object v1, p0, Lcom/bossalien/racer01/ModMenu;->panel:Landroid/widget/LinearLayout;
+    const/16 v2, 0x8
+    if-eqz v1, :main_hidden
+
+    invoke-virtual {v1, v2}, Landroid/view/View;->setVisibility(I)V
+
+    :main_hidden
+    const/4 v2, 0x0
+    iput-boolean v2, p0, Lcom/bossalien/racer01/ModMenu;->panelVisible:Z
+
+    const/4 v2, 0x0
+    invoke-virtual {v0, v2}, Landroid/view/View;->setVisibility(I)V
+
+    const/4 v2, 0x1
+    iput-boolean v2, p0, Lcom/bossalien/racer01/ModMenu;->resourceVisible:Z
+
+    const/4 v2, 0x0
+    iput v2, p0, Lcom/bossalien/racer01/ModMenu;->carPage:I
+
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->updateResourceStatus()V
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->showCarsTab()V
+
+    :ret
+    return-void
+.end method
+
+
+.method private showMainPanel()V
+    .locals 3
+
+    iget-object v1, p0, Lcom/bossalien/racer01/ModMenu;->resourcePanel:Landroid/widget/LinearLayout;
+    const/16 v2, 0x8
+    if-eqz v1, :res_hidden
+
+    invoke-virtual {v1, v2}, Landroid/view/View;->setVisibility(I)V
+
+    :res_hidden
+    const/4 v2, 0x0
+    iput-boolean v2, p0, Lcom/bossalien/racer01/ModMenu;->resourceVisible:Z
+
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->panel:Landroid/widget/LinearLayout;
+    if-eqz v0, :ret
+
+    const/4 v2, 0x0
+    invoke-virtual {v0, v2}, Landroid/view/View;->setVisibility(I)V
+
+    const/4 v2, 0x1
+    iput-boolean v2, p0, Lcom/bossalien/racer01/ModMenu;->panelVisible:Z
+
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->updateStatus()V
+
+    :ret
+    return-void
+.end method
+
+
+.method private showCarsTab()V
+    .locals 15
+
+    const/4 v0, 0x0
+    iput v0, p0, Lcom/bossalien/racer01/ModMenu;->resourceTab:I
+
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->resourceControls:Landroid/widget/LinearLayout;
+    if-eqz v0, :ret
+
+    iget-object v1, p0, Lcom/bossalien/racer01/ModMenu;->resourceContent:Landroid/widget/LinearLayout;
+    if-eqz v1, :ret
+
+    invoke-virtual {v0}, Landroid/view/ViewGroup;->removeAllViews()V
+    invoke-virtual {v1}, Landroid/view/ViewGroup;->removeAllViews()V
+
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->callNativeGetCarCount()I
+    move-result v2
+
+    const/4 v3, 0x0
+    const/4 v4, 0x0
+
+    if-lez v2, :zero_count
+
+    add-int/lit8 v3, v2, 0x13
+    const/16 v5, 0x14
+    div-int/2addr v3, v5
+
+    iget v4, p0, Lcom/bossalien/racer01/ModMenu;->carPage:I
+    if-gez v4, :page_nonneg
+
+    const/4 v4, 0x0
+
+    :page_nonneg
+    add-int/lit8 v5, v3, -0x1
+    if-le v4, v5, :page_clamped
+
+    move v4, v5
+
+    :page_clamped
+    iput v4, p0, Lcom/bossalien/racer01/ModMenu;->carPage:I
+    goto :after_page
+
+    :zero_count
+    const/4 v4, 0x0
+    iput v4, p0, Lcom/bossalien/racer01/ModMenu;->carPage:I
+
+    :after_page
+    # Count owned cars
+    const/4 v5, 0x0
+    const/4 v6, 0x0
+
+    :owned_loop
+    if-ge v6, v2, :owned_done
+
+    invoke-static {v6}, Lcom/bossalien/racer01/ModMenu;->callNativeIsCarOwned(I)I
+    move-result v7
+    if-eqz v7, :owned_next
+
+    add-int/lit8 v5, v5, 0x1
+
+    :owned_next
+    add-int/lit8 v6, v6, 0x1
+    goto :owned_loop
+
+    :owned_done
+    # Row: GIVE ALL / REVOKE ALL
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeRow()Landroid/widget/LinearLayout;
+    move-result-object v6
+
+    const-string v7, "GIVE ALL"
+    invoke-direct {p0, v7}, Lcom/bossalien/racer01/ModMenu;->makeSmallButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v8
+
+    const/16 v9, -0x65
+    invoke-static {v9}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+    move-result-object v9
+    invoke-virtual {v8, v9}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
+    invoke-virtual {v8, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    const/high16 v9, 0x3f800000
+    invoke-direct {p0, v6, v8, v9}, Lcom/bossalien/racer01/ModMenu;->addWeightedView(Landroid/view/ViewGroup;Landroid/view/View;F)V
+
+    const-string v7, "REVOKE ALL"
+    invoke-direct {p0, v7}, Lcom/bossalien/racer01/ModMenu;->makeSmallButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v8
+
+    const/16 v9, -0x66
+    invoke-static {v9}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+    move-result-object v9
+    invoke-virtual {v8, v9}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
+    invoke-virtual {v8, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    const/high16 v9, 0x3f800000
+    invoke-direct {p0, v6, v8, v9}, Lcom/bossalien/racer01/ModMenu;->addWeightedView(Landroid/view/ViewGroup;Landroid/view/View;F)V
+
+    invoke-virtual {v0, v6}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
+
+    # Row: PREV / page label / NEXT
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeRow()Landroid/widget/LinearLayout;
+    move-result-object v6
+
+    const-string v7, "PREV"
+    invoke-direct {p0, v7}, Lcom/bossalien/racer01/ModMenu;->makeSmallButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v8
+
+    const/16 v9, -0x67
+    invoke-static {v9}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+    move-result-object v9
+    invoke-virtual {v8, v9}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
+    invoke-virtual {v8, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+    invoke-direct {p0, v6, v8}, Lcom/bossalien/racer01/ModMenu;->addWrapView(Landroid/view/ViewGroup;Landroid/view/View;)V
+
+    const/4 v8, 0x0
+    if-lez v3, :page_num_ready
+
+    add-int/lit8 v8, v4, 0x1
+
+    :page_num_ready
+    new-instance v9, Landroid/widget/TextView;
+
+    iget-object v10, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    invoke-direct {v9, v10}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
+
+    new-instance v10, Ljava/lang/StringBuilder;
+    invoke-direct {v10}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v11, "CARS "
+    invoke-virtual {v10, v11}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v10, v8}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    const-string v11, "/"
+    invoke-virtual {v10, v11}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v10, v3}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    const-string v11, "  owned="
+    invoke-virtual {v10, v11}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v10, v5}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v10}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v10
+
+    invoke-virtual {v9, v10}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    const/4 v10, -0x1
+    invoke-virtual {v9, v10}, Landroid/widget/TextView;->setTextColor(I)V
+
+    const/high16 v10, 0x41200000
+    invoke-virtual {v9, v10}, Landroid/widget/TextView;->setTextSize(F)V
+
+    const/16 v10, 0x11
+    invoke-virtual {v9, v10}, Landroid/widget/TextView;->setGravity(I)V
+
+    const/4 v10, 0x0
+    const/16 v11, 0x2
+    invoke-direct {p0, v11}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v11
+
+    invoke-virtual {v9, v10, v10, v10, v11}, Landroid/view/View;->setPadding(IIII)V
+
+    const/high16 v10, 0x3f800000
+    invoke-direct {p0, v6, v9, v10}, Lcom/bossalien/racer01/ModMenu;->addWeightedView(Landroid/view/ViewGroup;Landroid/view/View;F)V
+
+    const-string v7, "NEXT"
+    invoke-direct {p0, v7}, Lcom/bossalien/racer01/ModMenu;->makeSmallButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v8
+
+    const/16 v9, -0x68
+    invoke-static {v9}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+    move-result-object v9
+    invoke-virtual {v8, v9}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
+    invoke-virtual {v8, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+    invoke-direct {p0, v6, v8}, Lcom/bossalien/racer01/ModMenu;->addWrapView(Landroid/view/ViewGroup;Landroid/view/View;)V
+
+    invoke-virtual {v0, v6}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
+
+    # Car rows for current page
+    const/16 v6, 0x14
+    mul-int v6, v4, v6
+    add-int/lit8 v7, v6, 0x14
+    if-le v7, v2, :end_ok
+
+    move v7, v2
+
+    :end_ok
+    move v8, v6
+
+    :car_loop
+    if-ge v8, v7, :cars_done
+
+    invoke-static {v8}, Lcom/bossalien/racer01/ModMenu;->callNativeGetCarName(I)Ljava/lang/String;
+    move-result-object v9
+
+    if-eqz v9, :name_fallback
+
+    invoke-virtual {v9}, Ljava/lang/String;->length()I
+    move-result v10
+    if-nez v10, :name_ok
+
+    :name_fallback
+    new-instance v10, Ljava/lang/StringBuilder;
+    invoke-direct {v10}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v11, "Car "
+    invoke-virtual {v10, v11}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v10, v8}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v10}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v9
+
+    :name_ok
+    invoke-static {v8}, Lcom/bossalien/racer01/ModMenu;->callNativeIsCarOwned(I)I
+    move-result v10
+    if-eqz v10, :build_buy
+
+    const-string v11, "[OWNED] "
+    const-string v12, " (tap revoke)"
+    goto :build_text
+
+    :build_buy
+    const-string v11, "[BUY] "
+    const-string v12, " (tap give)"
+
+    :build_text
+    new-instance v10, Ljava/lang/StringBuilder;
+    invoke-direct {v10}, Ljava/lang/StringBuilder;-><init>()V
+
+    invoke-virtual {v10, v11}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v10, v8}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    const-string v11, ". "
+    invoke-virtual {v10, v11}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v10, v9}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v10, v12}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v10}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v11
+
+    invoke-direct {p0, v11}, Lcom/bossalien/racer01/ModMenu;->makeButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v12
+
+    const/high16 v13, 0x41400000
+    invoke-virtual {v12, v13}, Landroid/widget/TextView;->setTextSize(F)V
+
+    const/4 v13, 0x0
+    invoke-virtual {v12, v13}, Landroid/widget/TextView;->setAllCaps(Z)V
+
+    const/16 v13, 0x13
+    invoke-virtual {v12, v13}, Landroid/widget/TextView;->setGravity(I)V
+
+    const/16 v13, 0x8
+    invoke-direct {p0, v13}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v13
+
+    const/4 v14, 0x4
+    invoke-direct {p0, v14}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v14
+
+    invoke-virtual {v12, v13, v14, v13, v14}, Landroid/view/View;->setPadding(IIII)V
+
+    const/16 v13, 0x20
+    invoke-direct {p0, v13}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v13
+
+    invoke-virtual {v12, v13}, Landroid/view/View;->setMinimumHeight(I)V
+
+    invoke-static {v8}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+    move-result-object v13
+    invoke-virtual {v12, v13}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
+    invoke-virtual {v12, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    invoke-direct {p0, v1, v12}, Lcom/bossalien/racer01/ModMenu;->addFullWidthView(Landroid/view/ViewGroup;Landroid/view/View;)V
+
+    add-int/lit8 v8, v8, 0x1
+    goto :car_loop
+
+    :cars_done
+    if-lez v2, :add_empty_msg
+
+    goto :ret
+
+    :add_empty_msg
+    new-instance v6, Landroid/widget/TextView;
+
+    iget-object v7, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    invoke-direct {v6, v7}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
+
+    const-string v7, "No cars available (native unavailable?)"
+    invoke-virtual {v6, v7}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    const v7, -5592406
+    invoke-virtual {v6, v7}, Landroid/widget/TextView;->setTextColor(I)V
+
+    const/high16 v7, 0x41400000
+    invoke-virtual {v6, v7}, Landroid/widget/TextView;->setTextSize(F)V
+
+    const/4 v7, 0x0
+    const/16 v8, 0x8
+    invoke-direct {p0, v8}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v8
+
+    invoke-virtual {v6, v8, v8, v8, v8}, Landroid/view/View;->setPadding(IIII)V
+
+    invoke-virtual {v1, v6}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
+
+    :ret
+    return-void
+.end method
+
+
+.method private showUpgradesTab()V
+    .locals 15
+
+    const/4 v0, 0x1
+    iput v0, p0, Lcom/bossalien/racer01/ModMenu;->resourceTab:I
+
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->resourceControls:Landroid/widget/LinearLayout;
+    if-eqz v0, :ret
+
+    iget-object v1, p0, Lcom/bossalien/racer01/ModMenu;->resourceContent:Landroid/widget/LinearLayout;
+    if-eqz v1, :ret
+
+    invoke-virtual {v0}, Landroid/view/ViewGroup;->removeAllViews()V
+    invoke-virtual {v1}, Landroid/view/ViewGroup;->removeAllViews()V
+
+    # Selected car header
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->callNativeGetSelectedCarName()Ljava/lang/String;
+    move-result-object v2
+    if-nez v2, :sel_ok
+
+    const-string v2, "Unknown"
+
+    :sel_ok
+    new-instance v3, Landroid/widget/TextView;
+
+    iget-object v4, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    invoke-direct {v3, v4}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
+
+    new-instance v4, Ljava/lang/StringBuilder;
+    invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v5, "Upgrades: "
+    invoke-virtual {v4, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v4, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v4}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v4
+
+    invoke-virtual {v3, v4}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    const v4, -16718337
+    invoke-virtual {v3, v4}, Landroid/widget/TextView;->setTextColor(I)V
+
+    const/high16 v4, 0x41400000
+    invoke-virtual {v3, v4}, Landroid/widget/TextView;->setTextSize(F)V
+
+    const/4 v4, 0x0
+    const/16 v5, 0x4
+    invoke-direct {p0, v5}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v5
+
+    invoke-virtual {v3, v4, v4, v4, v5}, Landroid/view/View;->setPadding(IIII)V
+
+    invoke-virtual {v0, v3}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
+
+    # Row 1: MAX ALL / ZERO ALL (current car)
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeRow()Landroid/widget/LinearLayout;
+    move-result-object v3
+
+    const-string v4, "MAX ALL"
+    invoke-direct {p0, v4}, Lcom/bossalien/racer01/ModMenu;->makeSmallButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v5
+
+    const/16 v6, -0xc9
+    invoke-static {v6}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+    move-result-object v6
+    invoke-virtual {v5, v6}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
+    invoke-virtual {v5, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    const/high16 v6, 0x3f800000
+    invoke-direct {p0, v3, v5, v6}, Lcom/bossalien/racer01/ModMenu;->addWeightedView(Landroid/view/ViewGroup;Landroid/view/View;F)V
+
+    const-string v4, "ZERO ALL"
+    invoke-direct {p0, v4}, Lcom/bossalien/racer01/ModMenu;->makeSmallButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v5
+
+    const/16 v6, -0xca
+    invoke-static {v6}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+    move-result-object v6
+    invoke-virtual {v5, v6}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
+    invoke-virtual {v5, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    const/high16 v6, 0x3f800000
+    invoke-direct {p0, v3, v5, v6}, Lcom/bossalien/racer01/ModMenu;->addWeightedView(Landroid/view/ViewGroup;Landroid/view/View;F)V
+
+    invoke-virtual {v0, v3}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
+
+    # Row 2: ALL CARS MAX / ALL CARS ZERO
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeRow()Landroid/widget/LinearLayout;
+    move-result-object v3
+
+    const-string v4, "ALL CARS MAX"
+    invoke-direct {p0, v4}, Lcom/bossalien/racer01/ModMenu;->makeSmallButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v5
+
+    const/16 v6, -0xcb
+    invoke-static {v6}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+    move-result-object v6
+    invoke-virtual {v5, v6}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
+    invoke-virtual {v5, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    const/high16 v6, 0x3f800000
+    invoke-direct {p0, v3, v5, v6}, Lcom/bossalien/racer01/ModMenu;->addWeightedView(Landroid/view/ViewGroup;Landroid/view/View;F)V
+
+    const-string v4, "ALL CARS ZERO"
+    invoke-direct {p0, v4}, Lcom/bossalien/racer01/ModMenu;->makeSmallButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v5
+
+    const/16 v6, -0xcc
+    invoke-static {v6}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+    move-result-object v6
+    invoke-virtual {v5, v6}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
+    invoke-virtual {v5, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    const/high16 v6, 0x3f800000
+    invoke-direct {p0, v3, v5, v6}, Lcom/bossalien/racer01/ModMenu;->addWeightedView(Landroid/view/ViewGroup;Landroid/view/View;F)V
+
+    invoke-virtual {v0, v3}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
+
+    # Individual upgrade rows
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->callNativeGetUpgradeCount()I
+    move-result v6
+
+    const/4 v7, 0x0
+
+    :upg_loop
+    if-ge v7, v6, :upg_done
+
+    invoke-static {v7}, Lcom/bossalien/racer01/ModMenu;->callNativeGetUpgradeName(I)Ljava/lang/String;
+    move-result-object v8
+
+    if-eqz v8, :uname_fallback
+
+    invoke-virtual {v8}, Ljava/lang/String;->length()I
+    move-result v9
+    if-nez v9, :uname_ok
+
+    :uname_fallback
+    new-instance v9, Ljava/lang/StringBuilder;
+    invoke-direct {v9}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v10, "Upgrade "
+    invoke-virtual {v9, v10}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v9, v7}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v9}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v8
+
+    :uname_ok
+    invoke-static {v7}, Lcom/bossalien/racer01/ModMenu;->callNativeGetUpgradeLevel(I)I
+    move-result v9
+
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeRow()Landroid/widget/LinearLayout;
+    move-result-object v10
+
+    new-instance v11, Landroid/widget/TextView;
+
+    iget-object v12, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    invoke-direct {v11, v12}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
+
+    new-instance v12, Ljava/lang/StringBuilder;
+    invoke-direct {v12}, Ljava/lang/StringBuilder;-><init>()V
+
+    invoke-virtual {v12, v8}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const-string v13, "  LVL "
+    invoke-virtual {v12, v13}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v12, v9}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    const-string v13, "/5"
+    invoke-virtual {v12, v13}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v12}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v12
+
+    invoke-virtual {v11, v12}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    const/4 v12, -0x1
+    invoke-virtual {v11, v12}, Landroid/widget/TextView;->setTextColor(I)V
+
+    const/high16 v12, 0x41300000
+    invoke-virtual {v11, v12}, Landroid/widget/TextView;->setTextSize(F)V
+
+    const/16 v12, 0x2
+    invoke-direct {p0, v12}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v12
+
+    invoke-virtual {v11, v12, v12, v12, v12}, Landroid/view/View;->setPadding(IIII)V
+
+    const/high16 v12, 0x3f800000
+    invoke-direct {p0, v10, v11, v12}, Lcom/bossalien/racer01/ModMenu;->addWeightedView(Landroid/view/ViewGroup;Landroid/view/View;F)V
+
+    const-string v12, "MAX"
+    invoke-direct {p0, v12}, Lcom/bossalien/racer01/ModMenu;->makeSmallButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v12
+
+    const/4 v13, 0x2
+    mul-int v13, v7, v13
+    invoke-static {v13}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+    move-result-object v13
+    invoke-virtual {v12, v13}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
+    invoke-virtual {v12, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+    invoke-direct {p0, v10, v12}, Lcom/bossalien/racer01/ModMenu;->addWrapView(Landroid/view/ViewGroup;Landroid/view/View;)V
+
+    const-string v12, "0"
+    invoke-direct {p0, v12}, Lcom/bossalien/racer01/ModMenu;->makeSmallButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v12
+
+    const/4 v13, 0x2
+    mul-int v13, v7, v13
+    add-int/lit8 v13, v13, 0x1
+    invoke-static {v13}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+    move-result-object v13
+    invoke-virtual {v12, v13}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
+    invoke-virtual {v12, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+    invoke-direct {p0, v10, v12}, Lcom/bossalien/racer01/ModMenu;->addWrapView(Landroid/view/ViewGroup;Landroid/view/View;)V
+
+    invoke-virtual {v1, v10}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
+
+    add-int/lit8 v7, v7, 0x1
+    goto :upg_loop
+
+    :upg_done
+    if-lez v6, :add_upg_empty
+
+    goto :ret
+
+    :add_upg_empty
+    new-instance v6, Landroid/widget/TextView;
+
+    iget-object v7, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    invoke-direct {v6, v7}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
+
+    const-string v7, "No upgrades available (native unavailable?)"
+    invoke-virtual {v6, v7}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    const v7, -5592406
+    invoke-virtual {v6, v7}, Landroid/widget/TextView;->setTextColor(I)V
+
+    const/high16 v7, 0x41400000
+    invoke-virtual {v6, v7}, Landroid/widget/TextView;->setTextSize(F)V
+
+    const/4 v7, 0x0
+    const/16 v8, 0x8
+    invoke-direct {p0, v8}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v8
+
+    invoke-virtual {v6, v8, v8, v8, v8}, Landroid/view/View;->setPadding(IIII)V
+
+    invoke-virtual {v1, v6}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
+
+    :ret
+    return-void
+.end method
+
+
+.method public onClick(Landroid/view/View;)V
+    .locals 3
+
+    :try_start_0
+    invoke-direct {p0, p1}, Lcom/bossalien/racer01/ModMenu;->handleClick(Landroid/view/View;)V
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    return-void
+
+    :catch_0
+    move-exception v0
+
+    const-string v1, "CSRModMenu"
+    const-string v2, "UI action failed"
+    invoke-static {v1, v2, v0}, Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+
+    return-void
+.end method
+
+
+.method private handleClick(Landroid/view/View;)V
+    .locals 7
+
+    if-eqz p1, :ret
+
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->floatingButton:Landroid/widget/Button;
+    if-ne p1, v0, :not_float
+
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->togglePanel()V
+    return-void
+
+    :not_float
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->btnAllOn:Landroid/widget/Button;
+    if-ne p1, v0, :not_all_on
+
+    const/4 v0, 0x1
+    invoke-direct {p0, v0}, Lcom/bossalien/racer01/ModMenu;->setAll(Z)V
+    return-void
+
+    :not_all_on
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->btnAllOff:Landroid/widget/Button;
+    if-ne p1, v0, :not_all_off
+
+    const/4 v0, 0x0
+    invoke-direct {p0, v0}, Lcom/bossalien/racer01/ModMenu;->setAll(Z)V
+    return-void
+
+    :not_all_off
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->btnClose:Landroid/widget/Button;
+    if-ne p1, v0, :not_close
+
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->hidePanel()V
+    return-void
+
+    :not_close
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->btnResources:Landroid/widget/Button;
+    if-ne p1, v0, :not_resources
+
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->showResourcePanel()V
+    return-void
+
+    :not_resources
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->btnResCars:Landroid/widget/Button;
+    if-ne p1, v0, :not_res_cars
+
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->showCarsTab()V
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->updateResourceStatus()V
+    return-void
+
+    :not_res_cars
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->btnResUpgrades:Landroid/widget/Button;
+    if-ne p1, v0, :not_res_upgrades
+
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->showUpgradesTab()V
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->updateResourceStatus()V
+    return-void
+
+    :not_res_upgrades
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->btnResBack:Landroid/widget/Button;
+    if-ne p1, v0, :not_res_back
+
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->showMainPanel()V
+    return-void
+
+    :not_res_back
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->btnResClose:Landroid/widget/Button;
+    if-ne p1, v0, :not_res_close
+
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->hidePanel()V
+    return-void
+
+    :not_res_close
+    # Main flag checkboxes
+    iget-object v1, p0, Lcom/bossalien/racer01/ModMenu;->cbs:[Landroid/widget/CheckBox;
+    if-eqz v1, :check_dynamic
+
+    const/4 v2, 0x0
+    array-length v3, v1
+
+    :cb_loop
+    if-ge v2, v3, :check_dynamic
+
+    aget-object v4, v1, v2
+    if-ne p1, v4, :cb_next
+
+    invoke-virtual {v4}, Landroid/widget/CompoundButton;->isChecked()Z
+    move-result v4
+
+    if-eqz v4, :val_zero
+
+    const/4 v4, 0x1
+    goto :call_set
+
+    :val_zero
+    const/4 v4, 0x0
+
+    :call_set
+    sget-object v5, Lcom/bossalien/racer01/ModMenu;->IDS:[I
+    aget v5, v5, v2
+    invoke-static {v5, v4}, Lcom/bossalien/racer01/ModMenu;->callNativeSetFlag(II)V
+
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->saveConfig()V
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->updateStatus()V
+    return-void
+
+    :cb_next
+    add-int/lit8 v2, v2, 0x1
+    goto :cb_loop
+
+    :check_dynamic
+    invoke-virtual {p1}, Landroid/view/View;->getTag()Ljava/lang/Object;
+    move-result-object v0
+    if-eqz v0, :ret
+
+    instance-of v1, v0, Ljava/lang/Integer;
+    if-eqz v1, :ret
+
+    check-cast v0, Ljava/lang/Integer;
+    invoke-virtual {v0}, Ljava/lang/Integer;->intValue()I
+    move-result v2
+
+    iget v3, p0, Lcom/bossalien/racer01/ModMenu;->resourceTab:I
+    if-nez v3, :upgrade_tag_route
+
+    # Cars tab action (tag >= 0 is car index; negative are controls)
+    if-ltz v2, :car_special
+
+    invoke-static {v2}, Lcom/bossalien/racer01/ModMenu;->callNativeIsCarOwned(I)I
+    move-result v3
+    if-nez v3, :car_revoke
+
+    invoke-static {v2}, Lcom/bossalien/racer01/ModMenu;->callNativeGiveCar(I)V
+    goto :car_refresh
+
+    :car_revoke
+    invoke-static {v2}, Lcom/bossalien/racer01/ModMenu;->callNativeRevokeCar(I)V
+
+    :car_refresh
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->showCarsTab()V
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->updateResourceStatus()V
+    return-void
+
+    :car_special
+    const/16 v4, -0x65
+    if-ne v2, v4, :not_car_give_all
+
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->callNativeGiveAllCars()V
+    goto :car_refresh
+
+    :not_car_give_all
+    const/16 v4, -0x66
+    if-ne v2, v4, :not_car_revoke_all
+
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->callNativeRevokeAllCars()V
+    goto :car_refresh
+
+    :not_car_revoke_all
+    const/16 v4, -0x67
+    if-ne v2, v4, :not_car_prev
+
+    iget v3, p0, Lcom/bossalien/racer01/ModMenu;->carPage:I
+    if-lez v3, :car_prev_done
+
+    add-int/lit8 v3, v3, -0x1
+    iput v3, p0, Lcom/bossalien/racer01/ModMenu;->carPage:I
+
+    :car_prev_done
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->showCarsTab()V
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->updateResourceStatus()V
+    return-void
+
+    :not_car_prev
+    const/16 v4, -0x68
+    if-ne v2, v4, :car_tag_done
+
+    iget v3, p0, Lcom/bossalien/racer01/ModMenu;->carPage:I
+    add-int/lit8 v3, v3, 0x1
+    iput v3, p0, Lcom/bossalien/racer01/ModMenu;->carPage:I
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->showCarsTab()V
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->updateResourceStatus()V
+    return-void
+
+    :car_tag_done
+    return-void
+
+    :upgrade_tag_route
+    # Upgrades tab action
+    if-ltz v2, :upg_special
+
+    and-int/lit8 v4, v2, 0x1
+    shr-int/lit8 v3, v2, 0x1
+    if-nez v4, :upg_zero
+
+    const/4 v4, 0x5
+    invoke-static {v3, v4}, Lcom/bossalien/racer01/ModMenu;->callNativeSetUpgradeLevel(II)V
+    goto :upg_refresh
+
+    :upg_zero
+    const/4 v4, 0x0
+    invoke-static {v3, v4}, Lcom/bossalien/racer01/ModMenu;->callNativeSetUpgradeLevel(II)V
+
+    :upg_refresh
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->showUpgradesTab()V
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->updateResourceStatus()V
+    return-void
+
+    :upg_special
+    const/16 v4, -0xc9
+    if-ne v2, v4, :not_upg_max_all
+
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->callNativeGiveAllUpgrades()V
+    goto :upg_refresh
+
+    :not_upg_max_all
+    const/16 v4, -0xca
+    if-ne v2, v4, :not_upg_zero_all
+
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->callNativeRevokeAllUpgrades()V
+    goto :upg_refresh
+
+    :not_upg_zero_all
+    const/16 v4, -0xcb
+    if-ne v2, v4, :not_upg_all_cars_max
+
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->callNativeGiveAllCarsUpgrades()V
+    goto :upg_refresh
+
+    :not_upg_all_cars_max
+    const/16 v4, -0xcc
+    if-ne v2, v4, :upg_tag_done
+
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->callNativeRevokeAllCarsUpgrades()V
+    goto :upg_refresh
+
+    :upg_tag_done
+    :ret
+    return-void
+.end method
+
+
+.method public onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z
+    .locals 3
+
+    :try_start_0
+    invoke-direct {p0, p1, p2}, Lcom/bossalien/racer01/ModMenu;->handleTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z
+    move-result v0
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    return v0
+
+    :catch_0
+    move-exception v0
+
+    const-string v1, "CSRModMenu"
+    const-string v2, "touch handling failed"
+    invoke-static {v1, v2, v0}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+
+    const/4 v0, 0x0
+    return v0
+.end method
+
+
+.method private handleTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z
+    .locals 12
+
+    if-eqz p1, :fail
+    if-eqz p2, :fail
+
+    invoke-virtual {p2}, Landroid/view/MotionEvent;->getActionMasked()I
+    move-result v0
+
+    if-nez v0, :not_down
+
+    # ACTION_DOWN
+    invoke-virtual {p1}, Landroid/view/View;->getX()F
+    move-result v1
+    iput v1, p0, Lcom/bossalien/racer01/ModMenu;->startX:F
+
+    invoke-virtual {p1}, Landroid/view/View;->getY()F
+    move-result v1
+    iput v1, p0, Lcom/bossalien/racer01/ModMenu;->startY:F
+
+    invoke-virtual {p2}, Landroid/view/MotionEvent;->getRawX()F
+    move-result v1
+    iput v1, p0, Lcom/bossalien/racer01/ModMenu;->downRawX:F
+
+    invoke-virtual {p2}, Landroid/view/MotionEvent;->getRawY()F
+    move-result v1
+    iput v1, p0, Lcom/bossalien/racer01/ModMenu;->downRawY:F
+
+    const/4 v1, 0x0
+    iput-boolean v1, p0, Lcom/bossalien/racer01/ModMenu;->dragging:Z
+
+    # Scaled touch slop
+    const/16 v1, 0x8
+    iget-object v2, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    if-eqz v2, :slop_set
+
+    invoke-static {v2}, Landroid/view/ViewConfiguration;->get(Landroid/content/Context;)Landroid/view/ViewConfiguration;
+    move-result-object v2
+    invoke-virtual {v2}, Landroid/view/ViewConfiguration;->getScaledTouchSlop()I
+    move-result v1
+
+    :slop_set
+    iput v1, p0, Lcom/bossalien/racer01/ModMenu;->touchSlop:I
+
+    const/4 v0, 0x1
+    return v0
+
+    :not_down
+    const/4 v1, 0x2
+    if-ne v0, v1, :not_move
+
+    # ACTION_MOVE
+    invoke-virtual {p2}, Landroid/view/MotionEvent;->getRawX()F
+    move-result v1
+    iget v2, p0, Lcom/bossalien/racer01/ModMenu;->downRawX:F
+    sub-float/2addr v1, v2
+
+    invoke-virtual {p2}, Landroid/view/MotionEvent;->getRawY()F
+    move-result v2
+    iget v3, p0, Lcom/bossalien/racer01/ModMenu;->downRawY:F
+    sub-float/2addr v2, v3
+
+    iget-boolean v3, p0, Lcom/bossalien/racer01/ModMenu;->dragging:Z
+    if-nez v3, :do_drag
+
+    invoke-static {v1}, Ljava/lang/Math;->abs(F)F
+    move-result v3
+    invoke-static {v2}, Ljava/lang/Math;->abs(F)F
+    move-result v4
+    iget v5, p0, Lcom/bossalien/racer01/ModMenu;->touchSlop:I
+    int-to-float v5, v5
+
+    cmpl-float v6, v3, v5
+    if-lez v6, :check_dy
+
+    const/4 v3, 0x1
+    iput-boolean v3, p0, Lcom/bossalien/racer01/ModMenu;->dragging:Z
+    goto :do_drag
+
+    :check_dy
+    cmpl-float v6, v4, v5
+    if-lez v6, :no_drag
+
+    const/4 v3, 0x1
+    iput-boolean v3, p0, Lcom/bossalien/racer01/ModMenu;->dragging:Z
+    goto :do_drag
+
+    :no_drag
+    const/4 v0, 0x1
+    return v0
+
+    :do_drag
+    iget v3, p0, Lcom/bossalien/racer01/ModMenu;->startX:F
+    add-float/2addr v3, v1
+
+    iget v4, p0, Lcom/bossalien/racer01/ModMenu;->startY:F
+    add-float/2addr v4, v2
+
+    iget-object v5, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    if-eqz v5, :skip_clamp
+
+    invoke-virtual {v5}, Landroid/app/Activity;->getResources()Landroid/content/res/Resources;
+    move-result-object v5
+    invoke-virtual {v5}, Landroid/content/res/Resources;->getDisplayMetrics()Landroid/util/DisplayMetrics;
+    move-result-object v5
+
+    iget v6, v5, Landroid/util/DisplayMetrics;->widthPixels:I
+    invoke-virtual {p1}, Landroid/view/View;->getWidth()I
+    move-result v7
+    sub-int/2addr v6, v7
+    int-to-float v7, v6
+    const/4 v8, 0x0
+    cmpl-float v9, v7, v8
+    if-gez v9, :max_x_ok
+    const/4 v7, 0x0
+    :max_x_ok
+    cmpl-float v9, v3, v8
+    if-gez v9, :x_pos
+    const/4 v3, 0x0
+    :x_pos
+    cmpl-float v9, v3, v7
+    if-lez v9, :x_done
+    move v3, v7
+    :x_done
+
+    iget v6, v5, Landroid/util/DisplayMetrics;->heightPixels:I
+    invoke-virtual {p1}, Landroid/view/View;->getHeight()I
+    move-result v7
+    sub-int/2addr v6, v7
+    int-to-float v7, v6
+    const/4 v8, 0x0
+    cmpl-float v9, v7, v8
+    if-gez v9, :max_y_ok
+    const/4 v7, 0x0
+    :max_y_ok
+    cmpl-float v9, v4, v8
+    if-gez v9, :y_pos
+    const/4 v4, 0x0
+    :y_pos
+    cmpl-float v9, v4, v7
+    if-lez v9, :y_done
+    move v4, v7
+    :y_done
+
+    :skip_clamp
+    invoke-virtual {p1, v3}, Landroid/view/View;->setX(F)V
+    invoke-virtual {p1, v4}, Landroid/view/View;->setY(F)V
+
+    const/4 v0, 0x1
+    return v0
+
+    :not_move
+    const/4 v1, 0x1
+    if-ne v0, v1, :not_up
+
+    # ACTION_UP
+    iget-boolean v1, p0, Lcom/bossalien/racer01/ModMenu;->dragging:Z
+    if-eqz v1, :do_click
+
+    goto :after_click
+
+    :do_click
+    invoke-virtual {p1}, Landroid/view/View;->performClick()Z
+    move-result v1
+
+    :after_click
+    const/4 v1, 0x0
+    iput-boolean v1, p0, Lcom/bossalien/racer01/ModMenu;->dragging:Z
+    const/4 v0, 0x1
+    return v0
+
+    :not_up
+    const/4 v1, 0x3
+    if-ne v0, v1, :fail
+
+    # ACTION_CANCEL
+    const/4 v1, 0x0
+    iput-boolean v1, p0, Lcom/bossalien/racer01/ModMenu;->dragging:Z
+    const/4 v0, 0x1
+    return v0
+
+    :fail
+    const/4 v0, 0x0
+    return v0
+.end method

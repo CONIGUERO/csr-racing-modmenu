@@ -1,0 +1,69 @@
+
+work/lib/arm64-v8a/libil2cpp.so:	file format elf64-littleaarch64
+
+Disassembly of section .text:
+
+00000000005246a0 <.text>:
+  7f6a68: a9be4ff4     	stp	x20, x19, [sp, #-0x20]!
+  7f6a6c: a9017bfd     	stp	x29, x30, [sp, #0x10]
+  7f6a70: 910043fd     	add	x29, sp, #0x10
+  7f6a74: aa0003f3     	mov	x19, x0
+  7f6a78: f9400a60     	ldr	x0, [x19, #0x10]
+  7f6a7c: d2c000a8     	mov	x8, #0x500000000        // =21474836480
+  7f6a80: 2a0103f4     	mov	w20, w1
+  7f6a84: f28000a8     	movk	x8, #0x5
+  7f6a88: 3902327f     	strb	wzr, [x19, #0x8c]
+  7f6a8c: 3902367f     	strb	wzr, [x19, #0x8d]
+  7f6a90: b900967f     	str	wzr, [x19, #0x94]
+  7f6a94: f802c268     	stur	x8, [x19, #0x2c]
+  7f6a98: b4000080     	cbz	x0, 0x7f6aa8 <.text+0x2d2408>
+  7f6a9c: b9402a61     	ldr	w1, [x19, #0x28]
+  7f6aa0: aa1f03e2     	mov	x2, xzr
+  7f6aa4: 94000030     	bl	0x7f6b64 <.text+0x2d24c4>
+  7f6aa8: 12000288     	and	w8, w20, #0x1
+  7f6aac: 37000088     	tbnz	w8, #0x0, 0x7f6abc <.text+0x2d241c>
+  7f6ab0: b9403668     	ldr	w8, [x19, #0x34]
+  7f6ab4: 11000508     	add	w8, w8, #0x1
+  7f6ab8: b9003668     	str	w8, [x19, #0x34]
+  7f6abc: b9802a68     	ldrsw	x8, [x19, #0x28]
+  7f6ac0: 7100251f     	cmp	w8, #0x9
+  7f6ac4: 54000448     	b.hi	0x7f6b4c <.text+0x2d24ac>
+  7f6ac8: 90005549     	adrp	x9, 0x129e000
+  7f6acc: 91250129     	add	x9, x9, #0x940
+  7f6ad0: b8687928     	ldr	w8, [x9, x8, lsl #2]
+  7f6ad4: 71002d1f     	cmp	w8, #0xb
+  7f6ad8: 54000108     	b.hi	0x7f6af8 <.text+0x2d2458>
+  7f6adc: 90005549     	adrp	x9, 0x129e000
+  7f6ae0: 9123c129     	add	x9, x9, #0x8f0
+  7f6ae4: b8a87928     	ldrsw	x8, [x9, x8, lsl #2]
+  7f6ae8: 8b090108     	add	x8, x8, x9
+  7f6aec: d61f0100     	br	x8
+  7f6af0: 3900e27f     	strb	wzr, [x19, #0x38]
+  7f6af4: 14000016     	b	0x7f6b4c <.text+0x2d24ac>
+  7f6af8: a9417bfd     	ldp	x29, x30, [sp, #0x10]
+  7f6afc: a8c24ff4     	ldp	x20, x19, [sp], #0x20
+  7f6b00: d65f03c0     	ret
+  7f6b04: 320003e8     	orr	w8, wzr, #0x1
+  7f6b08: 3900e268     	strb	w8, [x19, #0x38]
+  7f6b0c: 14000010     	b	0x7f6b4c <.text+0x2d24ac>
+  7f6b10: b9404268     	ldr	w8, [x19, #0x40]
+  7f6b14: 11000508     	add	w8, w8, #0x1
+  7f6b18: b9004268     	str	w8, [x19, #0x40]
+  7f6b1c: 1400000c     	b	0x7f6b4c <.text+0x2d24ac>
+  7f6b20: b9404668     	ldr	w8, [x19, #0x44]
+  7f6b24: 11000508     	add	w8, w8, #0x1
+  7f6b28: b9004668     	str	w8, [x19, #0x44]
+  7f6b2c: 14000008     	b	0x7f6b4c <.text+0x2d24ac>
+  7f6b30: b9403e68     	ldr	w8, [x19, #0x3c]
+  7f6b34: 11000508     	add	w8, w8, #0x1
+  7f6b38: b9003e68     	str	w8, [x19, #0x3c]
+  7f6b3c: 14000004     	b	0x7f6b4c <.text+0x2d24ac>
+  7f6b40: b9404a68     	ldr	w8, [x19, #0x48]
+  7f6b44: 11000508     	add	w8, w8, #0x1
+  7f6b48: b9004a68     	str	w8, [x19, #0x48]
+  7f6b4c: aa1303e0     	mov	x0, x19
+  7f6b50: 94000089     	bl	0x7f6d74 <.text+0x2d26d4>
+  7f6b54: a9417bfd     	ldp	x29, x30, [sp, #0x10]
+  7f6b58: aa1303e0     	mov	x0, x19
+  7f6b5c: a8c24ff4     	ldp	x20, x19, [sp], #0x20
+  7f6b60: 140000e9     	b	0x7f6f04 <.text+0x2d2864>

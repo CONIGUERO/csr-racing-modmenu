@@ -1,0 +1,1331 @@
+#include <jni.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#include <pthread.h>
+#include <time.h>
+#include <errno.h>
+#include "hook.h"
+
+#define LOG_TAG "CSRModMenu"
+#ifdef __ANDROID__
+#include <android/log.h>
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
+#else
+#define LOGI(...) ((void)0)
+#define LOGE(...) ((void)0)
+#endif
+
+/* Main-panel flag ids must match ModMenu.smali IDS/LABELS order.
+ * Old ids 1 (cars) and 2 (upgrades) are intentionally unused now; those
+ * features were replaced by the Resource Manager. */
+enum {
+    FLAG_INFINITE_FUEL = 0,
+    FLAG_SUPER_NITROUS = 3,
+    FLAG_AUTO_SHIFT = 4,
+    FLAG_INSTANT_WIN = 5,
+    FLAG_FIX_DAILY_BATTLE = 6
+};
+
+static volatile int g_flags[32];
+static volatile int g_numbers[32];
+static volatile int g_initialized = 0;
+static volatile int g_dispatch_ready = 0;
+static uintptr_t g_base = 0;
+
+static inline int flag_on(int id) {
+    return __atomic_load_n(&g_flags[id], __ATOMIC_RELAXED) != 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Dynamic raw instruction patch table                                  */
+/* ------------------------------------------------------------------ */
+typedef struct {
+    uint32_t offset;
+    uint32_t orig[2];
+    uint32_t patched[2];
+    int count;
+} DynPatch;
+
+static DynPatch g_dyn[] = {
+    /* BoostNitrous.HaveBoostNitrous -> mov w0,#1 ; ret */
+    { 0x67341cu, { 0xa9be4ff4u, 0xa9017bfdu }, { 0x52800020u, 0xd65f03c0u }, 2 },
+    /* RaceCar.Initialise @0x647f68: tbz w0,#0,0x647f94 -> nop.
+     * The sole remaining race eligibility gate for super nitrous. Lets the
+     * human (w19&1) fall through to ApplySuperNitrous(1.0f); AI still gets
+     * factor 0.0f and ApplySuperNitrous returns early. */
+    { 0x647f68u, { 0x36000160u, 0 }, { 0xd503201fu, 0 }, 1 },
+    /* PlayerProfile.GetTimeUntilNextDailyBattle @0x613e54:
+     * b 0x613f80 (return raw negative possible) -> b 0x613f18 (<=0 clamp). */
+    { 0x613e54u, { 0x1400004bu, 0 }, { 0x14000031u, 0 }, 1 },
+};
+
+static void apply_one_dyn(int idx, int enable) {
+    DynPatch *p = &g_dyn[idx];
+    if (!g_base) return;
+    size_t bytes = (size_t)p->count * 4u;
+    uint32_t cur[2] = {0, 0};
+    memcpy(cur, (void *)(g_base + p->offset), bytes);
+    if (enable) {
+        if (memcmp(cur, p->patched, bytes) == 0) return;
+        if (memcmp(cur, p->orig, bytes) != 0) {
+            LOGE("patch on mismatch at 0x%x: %08x %08x", p->offset, cur[0], cur[1]);
+            return;
+        }
+        mod_patch_words(p->offset, p->patched, (size_t)p->count, NULL);
+    } else {
+        if (memcmp(cur, p->orig, bytes) == 0) return;
+        if (memcmp(cur, p->patched, bytes) != 0) {
+            LOGE("patch off mismatch at 0x%x: %08x %08x", p->offset, cur[0], cur[1]);
+            return;
+        }
+        mod_patch_words(p->offset, p->orig, (size_t)p->count, NULL);
+    }
+}
+
+static void apply_flag_patches(void) {
+    int nitro = flag_on(FLAG_SUPER_NITROUS);
+    apply_one_dyn(0, nitro); /* HaveBoostNitrous */
+    apply_one_dyn(1, nitro); /* RaceCar.Initialise eligibility gate */
+    apply_one_dyn(2, flag_on(FLAG_FIX_DAILY_BATTLE)); /* Daily Battle clock clamp */
+}
+
+/* ------------------------------------------------------------------ */
+/* Resource Manager state and main-thread command queue                */
+/* ------------------------------------------------------------------ */
+#define RM_MAX_CARS 512
+#define RM_UPGRADE_COUNT 7
+
+typedef struct {
+    void *key_ptr;
+    char display[192];
+    char key[96];
+    int tier;
+} RmCar;
+
+static RmCar g_cars[RM_MAX_CARS];
+static int g_car_count = 0;
+static volatile int g_cars_built = 0;
+static volatile int g_state_valid = 0;
+static volatile int g_car_owned[RM_MAX_CARS];
+static volatile int g_upg_levels[8];
+static char g_selected_name[192] = "None";
+static char g_selected_key[96] = "";
+
+enum {
+    OP_NONE = 0,
+    OP_REFRESH_CARS,
+    OP_GIVE_CAR,
+    OP_REVOKE_CAR,
+    OP_GIVE_ALL_CARS,
+    OP_REVOKE_ALL_CARS,
+    OP_SET_UPGRADE_LEVEL,
+    OP_GIVE_ALL_UPGRADES,
+    OP_REVOKE_ALL_UPGRADES,
+    OP_GIVE_ALL_CARS_UPGRADES,
+    OP_REVOKE_ALL_CARS_UPGRADES
+};
+
+#define CMD_SLOTS 8
+typedef struct {
+    volatile int state; /* 0 free, 1 queued, 2 running, 3 done, 4 abandoned */
+    int op;
+    int a0;
+    int a1;
+    int result;
+    int rc;
+} Cmd;
+
+static Cmd g_cmds[CMD_SLOTS];
+static pthread_mutex_t g_cmd_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t g_cmd_cv = PTHREAD_COND_INITIALIZER;
+static volatile int g_has_pending = 0;
+static volatile int g_unity_tid = 0;
+static __thread int tl_is_unity = 0;
+static __thread int tl_in_drain = 0;
+
+static int current_tid(void) {
+    return (int)syscall(__NR_gettid);
+}
+
+/* ------------------------------------------------------------------ */
+/* IL2CPP / game helpers (all called on the Unity main thread)         */
+/* ------------------------------------------------------------------ */
+static void *il2_fn(uint32_t off) {
+    return (void *)(g_base + (uintptr_t)off);
+}
+
+static void *rm_get_manager(void) {
+    typedef void *(*Fn)(void *);
+    return ((Fn)il2_fn(0x854be4u))(NULL);
+}
+
+static void *rm_get_profile(void) {
+    void *mgr = rm_get_manager();
+    if (!mgr) return NULL;
+    return *(void **)((char *)mgr + 0x18);
+}
+
+static void *rm_get_car_db(void) {
+    uintptr_t cell = *(uintptr_t *)(g_base + 0x1854f18u);
+    if (cell < 0x10000u) return NULL;
+    void *klass = *(void **)cell;
+    if (!klass) return NULL;
+    void *sf = *(void **)((char *)klass + 0xa0);
+    if (!sf) return NULL;
+    return *(void **)sf;
+}
+
+static int il2_str_len(void *s) {
+    if (!s) return 0;
+    int n = *(int *)((char *)s + 0x10);
+    if (n < 0 || n > 4096) return 0;
+    return n;
+}
+
+static int il2_str_eq(void *a, void *b) {
+    if (a == b) return a != NULL;
+    if (!a || !b) return 0;
+    int la = *(int *)((char *)a + 0x10);
+    int lb = *(int *)((char *)b + 0x10);
+    if (la != lb || la < 0 || la > 4096) return 0;
+    return memcmp((char *)a + 0x14, (char *)b + 0x14, (size_t)la * 2) == 0;
+}
+
+/* Convert an IL2CPP Il2CppString* to Modified UTF-8 (safe for JNI NewStringUTF). */
+static void copy_il2str_mutf8(void *s, char *out, size_t cap) {
+    if (!out || cap == 0) return;
+    out[0] = 0;
+    if (!s) return;
+    int n = il2_str_len(s);
+    if (n > 256) n = 256;
+    const uint16_t *p = (const uint16_t *)((char *)s + 0x14);
+    size_t o = 0;
+    for (int i = 0; i < n; i++) {
+        uint32_t c = p[i];
+        if (c == 0) {
+            if (o + 2 >= cap) break;
+            out[o++] = (char)0xC0;
+            out[o++] = (char)0x80;
+        } else if (c < 0x80) {
+            if (o + 1 >= cap) break;
+            out[o++] = (char)c;
+        } else if (c < 0x800) {
+            if (o + 2 >= cap) break;
+            out[o++] = (char)(0xC0 | (c >> 6));
+            out[o++] = (char)(0x80 | (c & 0x3F));
+        } else {
+            if (o + 3 >= cap) break;
+            out[o++] = (char)(0xE0 | (c >> 12));
+            out[o++] = (char)(0x80 | ((c >> 6) & 0x3F));
+            out[o++] = (char)(0x80 | (c & 0x3F));
+        }
+    }
+    out[o] = 0;
+}
+
+static int il2_list_size(void *list) {
+    if (!list) return 0;
+    int n = *(int *)((char *)list + 0x18);
+    if (n < 0) return 0;
+    return n;
+}
+
+static void **il2_list_items(void *list) {
+    if (!list) return NULL;
+    void *arr = *(void **)((char *)list + 0x10);
+    if (!arr) return NULL;
+    return (void **)((char *)arr + 0x20);
+}
+
+static void *il2_list_get(void *list, int i) {
+    void **items = il2_list_items(list);
+    int n = il2_list_size(list);
+    if (!items || i < 0 || i >= n) return NULL;
+    return items[i];
+}
+
+static void rm_list_clear(void *list) {
+    if (!list) return;
+    void **items = il2_list_items(list);
+    int *szp = (int *)((char *)list + 0x18);
+    int *ver = (int *)((char *)list + 0x1c);
+    if (!items || !szp) return;
+    int n = *szp;
+    if (n < 0) n = 0;
+    for (int i = 0; i < n; i++) items[i] = NULL;
+    *szp = 0;
+    if (ver) (*ver)++;
+}
+
+/* key_offset >= 0: element's string pointer lives at elem + key_offset.
+ * key_offset < 0: element itself is an Il2CppString*. */
+static void rm_list_remove_key(void *list, void *key, int key_offset) {
+    if (!list || !key) return;
+    void **items = il2_list_items(list);
+    int *szp = (int *)((char *)list + 0x18);
+    int *ver = (int *)((char *)list + 0x1c);
+    if (!items || !szp) return;
+    int n = *szp;
+    if (n < 0) return;
+    int i = 0;
+    while (i < n) {
+        void *elem = items[i];
+        void *k = NULL;
+        if (elem) {
+            if (key_offset >= 0) k = *(void **)((char *)elem + key_offset);
+            else k = elem;
+        }
+        if (elem && il2_str_eq(k, key)) {
+            for (int j = i; j < n - 1; j++) items[j] = items[j + 1];
+            n--;
+            items[n] = NULL;
+            if (ver) (*ver)++;
+        } else {
+            i++;
+        }
+    }
+    *szp = n;
+}
+
+static void *rm_find_owned_car(void *pd, void *key) {
+    if (!pd || !key) return NULL;
+    void *list = *(void **)((char *)pd + 0x2a8);
+    int n = il2_list_size(list);
+    void **items = il2_list_items(list);
+    if (!items) return NULL;
+    for (int i = 0; i < n; i++) {
+        void *car = items[i];
+        if (!car) continue;
+        void *k = *(void **)((char *)car + 0x10);
+        if (il2_str_eq(k, key)) return car;
+    }
+    return NULL;
+}
+
+static int rm_owns_key(void *pd, void *key) {
+    return rm_find_owned_car(pd, key) != NULL;
+}
+
+static void *rm_get_default_key(void) {
+    void *db = rm_get_car_db();
+    if (db) {
+        void *info = *(void **)((char *)db + 0x20);
+        if (info) {
+            void *key = *(void **)((char *)info + 0x18);
+            if (key) return key;
+        }
+    }
+    uintptr_t p = *(uintptr_t *)(g_base + 0x1956b28u);
+    if (p >= 0x10000u) return (void *)p;
+    return NULL;
+}
+
+/* Dictionary<int, CarUpgradeStatus> internal layout (verified from the
+ * game's get_Item 0xff1b7c):
+ *   dict+0x10 = buckets int array
+ *   dict+0x18 = entries (hash/next) int pairs
+ *   dict+0x20 = keys int array
+ *   dict+0x28 = values CarUpgradeStatus* array
+ * Arrays: length at +0x18, data at +0x20. Reading the keys/values arrays
+ * directly avoids generic get_Item (which throws on missing keys). */
+static int rm_get_upgrade_arrays(void *car, void **out_keys, void **out_vals, int *out_cap) {
+    if (!car) return 0;
+    void *dict = *(void **)((char *)car + 0x18);
+    if (!dict) return 0;
+    void *keys = *(void **)((char *)dict + 0x20);
+    void *vals = *(void **)((char *)dict + 0x28);
+    if (!keys || !vals) return 0;
+    int cap = *(int *)((char *)vals + 0x18);
+    int kcap = *(int *)((char *)keys + 0x18);
+    if (cap <= 0 || kcap <= 0) return 0;
+    if (cap > kcap) cap = kcap;
+    if (cap > 64) cap = 64;
+    if (out_keys) *out_keys = keys;
+    if (out_vals) *out_vals = vals;
+    if (out_cap) *out_cap = cap;
+    return 1;
+}
+
+static void *rm_get_status(void *car, int type) {
+    void *keys = NULL, *vals = NULL;
+    int cap = 0;
+    if (!rm_get_upgrade_arrays(car, &keys, &vals, &cap)) return NULL;
+    for (int i = 0; i < cap; i++) {
+        int key = *(int *)((char *)keys + 0x20 + i * 4);
+        if (key != type) continue;
+        return *(void **)((char *)vals + 0x20 + i * 8);
+    }
+    return NULL;
+}
+
+static int rm_clamp5(int v) {
+    if (v < 0) return 0;
+    if (v > 5) return 5;
+    return v;
+}
+
+static int rm_set_status_level(void *car, int type, int level, int evo) {
+    void *st = rm_get_status(car, type);
+    if (!st) return 0;
+    uint8_t l = (uint8_t)rm_clamp5(level);
+    uint8_t e = (uint8_t)rm_clamp5(evo);
+    ((uint8_t *)st)[0x10] = l; /* levelOwned */
+    ((uint8_t *)st)[0x11] = l; /* levelFitted */
+    ((uint8_t *)st)[0x12] = e; /* evoOwned */
+    return 1;
+}
+
+/* Set every existing CarUpgradeStatus value for a car without key lookups. */
+static int rm_set_all_statuses_for_car(void *car, int level, int evo) {
+    void *keys = NULL, *vals = NULL;
+    int cap = 0;
+    if (!rm_get_upgrade_arrays(car, &keys, &vals, &cap)) return 0;
+    uint8_t l = (uint8_t)rm_clamp5(level);
+    uint8_t e = (uint8_t)rm_clamp5(evo);
+    int n = 0;
+    for (int i = 0; i < cap; i++) {
+        void *st = *(void **)((char *)vals + 0x20 + i * 8);
+        if (!st) continue;
+        ((uint8_t *)st)[0x10] = l;
+        ((uint8_t *)st)[0x11] = l;
+        ((uint8_t *)st)[0x12] = e;
+        n++;
+    }
+    return n;
+}
+
+static void *rm_get_selected_owned_car(void *profile) {
+    if (!profile) return NULL;
+    void *pd = *(void **)((char *)profile + 0x18);
+    if (!pd) return NULL;
+    void *sel = *(void **)((char *)pd + 0x2a0);
+    if (!sel) return NULL;
+    return rm_find_owned_car(pd, sel);
+}
+
+static void rm_request_save(void) {
+    void *mgr = rm_get_manager();
+    if (!mgr) return;
+    typedef void (*Fn)(void *, uint64_t);
+    ((Fn)il2_fn(0x855d28u))(mgr, 0);
+}
+
+static void rm_refresh_current_physics(void) {
+    void *profile = rm_get_profile();
+    if (!profile) return;
+    typedef void (*Fn)(void *, uint64_t);
+    ((Fn)il2_fn(0x61837cu))(profile, 0);
+}
+
+/* UpdateCurrentPhysicsSetup computes PP synchronously for the current car and
+ * writes it into that car's CurrentPPIndex (+0xa4) / TightLoopQuarterMileTime
+ * (+0xa8) via CarPhysicsSetupCreator.SetPerformancePotentialStats. Temporarily
+ * point the profile's selected key at the target owned car to recalculate its
+ * PP (used for batch all-cars upgrade operations). Restores the key right
+ * after; callers must refresh the real current car once after the loop. */
+static void rm_recalc_owned_car_pp(void *profile, void *car) {
+    if (!profile || !car) return;
+    void *pd = *(void **)((char *)profile + 0x18);
+    void *key = *(void **)((char *)car + 0x10);
+    if (!pd || !key) return;
+    void *orig = *(void **)((char *)pd + 0x2a0);
+    *(void **)((char *)pd + 0x2a0) = key;
+    typedef void (*Fn)(void *, uint64_t);
+    ((Fn)il2_fn(0x61837cu))(profile, 0);
+    *(void **)((char *)pd + 0x2a0) = orig;
+}
+
+/* Rebuilding the active CarSelectScreen ("My Cars") item list refreshes its
+ * PP labels after upgrades. Defer it to the end of CarSelectScreen.Update so
+ * it never runs while an item child Update is mid-frame via Time.deltaTime. */
+static volatile int g_refresh_car_select = 0;
+
+static void rm_rebuild_car_select_screen(void *screen) {
+    if (!screen) return;
+    typedef uint32_t (*GetSelIdxFn)(void *, uint64_t);
+    uint32_t idx = ((GetSelIdxFn)il2_fn(0x74ec04u))(screen, 0);
+    typedef void (*RebuildFn)(void *, uint32_t);
+    ((RebuildFn)il2_fn(0x74f8b0u))(screen, idx);
+}
+
+static void rm_request_car_select_refresh(void) {
+    __atomic_store_n(&g_refresh_car_select, 1, __ATOMIC_RELEASE);
+}
+
+static void rm_select_key(void *profile, void *key) {
+    if (!profile || !key) return;
+    typedef void (*SetKeyFn)(void *, void *, uint64_t);
+    ((SetKeyFn)il2_fn(0x611f58u))(profile, key, 0);
+    rm_refresh_current_physics();
+    typedef void *(*GetUiFn)(void *);
+    void *ui = ((GetUiFn)il2_fn(0x72f5e4u))(NULL);
+    if (ui) {
+        typedef void (*SetUiKeyFn)(void *, void *, uint64_t);
+        ((SetUiKeyFn)il2_fn(0x72f634u))(ui, key, 0);
+    }
+}
+
+static void rm_clear_last_acquired(void *profile) {
+    if (!profile) return;
+    typedef void (*Fn)(void *, uint64_t);
+    ((Fn)il2_fn(0x618b30u))(profile, 0);
+}
+
+static int rm_build_car_cache(void) {
+    void *db = rm_get_car_db();
+    if (!db) return -1;
+    typedef void *(*GetAllCarsFn)(void *, uint64_t);
+    void *list = ((GetAllCarsFn)il2_fn(0x684524u))(db, 0);
+    if (!list) return -2;
+    int n = il2_list_size(list);
+    if (n <= 0) {
+        g_car_count = 0;
+        g_cars_built = 0;
+        return 0;
+    }
+    if (n > RM_MAX_CARS) n = RM_MAX_CARS;
+    typedef void *(*NiceNameFn)(void *, void *, uint64_t);
+    NiceNameFn nice = (NiceNameFn)il2_fn(0x68d9fcu);
+    int cnt = 0;
+    for (int i = 0; i < n; i++) {
+        void *info = il2_list_get(list, i);
+        if (!info) continue;
+        void *key = *(void **)((char *)info + 0x18);
+        if (!key) continue;
+        RmCar *c = &g_cars[cnt];
+        memset(c, 0, sizeof(*c));
+        c->key_ptr = key;
+        c->tier = *(int *)((char *)info + 0x70);
+        copy_il2str_mutf8(key, c->key, sizeof(c->key));
+        void *nm = nice(db, key, 0);
+        if (nm) copy_il2str_mutf8(nm, c->display, sizeof(c->display));
+        if (c->display[0] == 0 || strncmp(c->display, "TEXT_", 5) == 0)
+            snprintf(c->display, sizeof(c->display), "%s", c->key);
+        cnt++;
+    }
+    g_car_count = cnt;
+    g_cars_built = (cnt > 0) ? 1 : 0;
+    return 0;
+}
+
+static void rm_refresh_owned_and_selected(void) {
+    for (int i = 0; i < g_car_count; i++)
+        __atomic_store_n(&g_car_owned[i], 0, __ATOMIC_RELAXED);
+
+    void *profile = rm_get_profile();
+    void *pd = profile ? *(void **)((char *)profile + 0x18) : NULL;
+    void *sel = NULL;
+    void *sel_owned = NULL;
+
+    if (pd) {
+        void *list = *(void **)((char *)pd + 0x2a8);
+        int n = il2_list_size(list);
+        void **items = il2_list_items(list);
+        if (items) {
+            for (int i = 0; i < n; i++) {
+                void *car = items[i];
+                if (!car) continue;
+                void *k = *(void **)((char *)car + 0x10);
+                if (!k) continue;
+                for (int j = 0; j < g_car_count; j++) {
+                    if (il2_str_eq(k, g_cars[j].key_ptr)) {
+                        __atomic_store_n(&g_car_owned[j], 1, __ATOMIC_RELAXED);
+                        break;
+                    }
+                }
+            }
+        }
+        sel = *(void **)((char *)pd + 0x2a0);
+        if (sel) sel_owned = rm_find_owned_car(pd, sel);
+    }
+
+    if (sel) {
+        copy_il2str_mutf8(sel, g_selected_key, sizeof(g_selected_key));
+        int found = -1;
+        for (int j = 0; j < g_car_count; j++) {
+            if (il2_str_eq(sel, g_cars[j].key_ptr)) {
+                found = j;
+                break;
+            }
+        }
+        if (found >= 0) {
+            snprintf(g_selected_name, sizeof(g_selected_name), "%s", g_cars[found].display);
+        } else {
+            copy_il2str_mutf8(sel, g_selected_name, sizeof(g_selected_name));
+            if (g_selected_name[0] == 0)
+                snprintf(g_selected_name, sizeof(g_selected_name), "None");
+        }
+    } else {
+        snprintf(g_selected_name, sizeof(g_selected_name), "None");
+        g_selected_key[0] = 0;
+    }
+
+    for (int t = 0; t < 8; t++)
+        __atomic_store_n(&g_upg_levels[t], 0, __ATOMIC_RELAXED);
+    if (sel_owned) {
+        for (int t = 0; t < RM_UPGRADE_COUNT; t++) {
+            void *st = rm_get_status(sel_owned, t);
+            if (!st) continue;
+            int lvl = ((uint8_t *)st)[0x10];
+            int fit = ((uint8_t *)st)[0x11];
+            if (fit > lvl) lvl = fit;
+            if (lvl > 5) lvl = 5;
+            __atomic_store_n(&g_upg_levels[t], lvl, __ATOMIC_RELAXED);
+        }
+    }
+    __atomic_store_n(&g_state_valid, 1, __ATOMIC_RELEASE);
+}
+
+/* ------------------------------------------------------------------ */
+/* Resource Manager actions (always execute on Unity main thread)      */
+/* ------------------------------------------------------------------ */
+static int rm_refresh_cars_action(void) {
+    if (!g_cars_built || g_car_count <= 0)
+        rm_build_car_cache();
+    rm_refresh_owned_and_selected();
+    return 0;
+}
+
+static int rm_give_car_action(int idx) {
+    if (!g_cars_built && g_car_count <= 0)
+        rm_build_car_cache();
+    if (idx < 0 || idx >= g_car_count) return -1;
+    void *key = g_cars[idx].key_ptr;
+    if (!key) return -1;
+    void *profile = rm_get_profile();
+    if (!profile) return -2;
+    void *pd = *(void **)((char *)profile + 0x18);
+    if (!pd) return -2;
+
+    if (!rm_owns_key(pd, key)) {
+        typedef void (*GiveCarFn)(void *, void *, int, int, void *);
+        ((GiveCarFn)il2_fn(0x618ba0u))(profile, key, 0, 0, NULL);
+        void *newcars = *(void **)((char *)pd + 0x2b8);
+        rm_list_remove_key(newcars, key, -1);
+        void *last = *(void **)((char *)profile + 0x40);
+        if (il2_str_eq(last, key))
+            rm_clear_last_acquired(profile);
+        void *sel = *(void **)((char *)pd + 0x2a0);
+        if (!sel || !rm_owns_key(pd, sel))
+            rm_select_key(profile, key);
+    }
+    rm_refresh_owned_and_selected();
+    rm_request_save();
+    return 0;
+}
+
+static int rm_revoke_car_action(int idx) {
+    if (!g_cars_built && g_car_count <= 0)
+        rm_build_car_cache();
+    if (idx < 0 || idx >= g_car_count) return -1;
+    void *key = g_cars[idx].key_ptr;
+    if (!key) return -1;
+    void *profile = rm_get_profile();
+    if (!profile) return -2;
+    void *pd = *(void **)((char *)profile + 0x18);
+    if (!pd) return -2;
+
+    void *cars = *(void **)((char *)pd + 0x2a8);
+    rm_list_remove_key(cars, key, 0x10);
+    void *newcars = *(void **)((char *)pd + 0x2b8);
+    rm_list_remove_key(newcars, key, -1);
+    void *last = *(void **)((char *)profile + 0x40);
+    if (il2_str_eq(last, key))
+        rm_clear_last_acquired(profile);
+
+    void *sel = *(void **)((char *)pd + 0x2a0);
+    if (il2_str_eq(sel, key) || !sel || !rm_owns_key(pd, sel)) {
+        void *newKey = NULL;
+        int bestPP = -1;
+        void *list = *(void **)((char *)pd + 0x2a8);
+        int n = il2_list_size(list);
+        void **items = il2_list_items(list);
+        if (items) {
+            for (int i = 0; i < n; i++) {
+                void *car = items[i];
+                if (!car) continue;
+                int pp = *(int *)((char *)car + 0xa4);
+                if (pp > bestPP) {
+                    bestPP = pp;
+                    newKey = *(void **)((char *)car + 0x10);
+                }
+            }
+        }
+        if (!newKey) newKey = rm_get_default_key();
+        if (newKey) rm_select_key(profile, newKey);
+    }
+    rm_refresh_owned_and_selected();
+    rm_request_save();
+    return 0;
+}
+
+static int rm_give_all_cars_action(void) {
+    if (!g_cars_built && g_car_count <= 0)
+        rm_build_car_cache();
+    void *profile = rm_get_profile();
+    if (!profile) return -2;
+    void *pd = *(void **)((char *)profile + 0x18);
+    if (!pd) return -2;
+    int gave = 0;
+    for (int i = 0; i < g_car_count; i++) {
+        void *key = g_cars[i].key_ptr;
+        if (!key) continue;
+        if (!rm_owns_key(pd, key)) {
+            typedef void (*GiveCarFn)(void *, void *, int, int, void *);
+            ((GiveCarFn)il2_fn(0x618ba0u))(profile, key, 0, 0, NULL);
+            void *newcars = *(void **)((char *)pd + 0x2b8);
+            rm_list_remove_key(newcars, key, -1);
+            gave = 1;
+            /* pd may have been refreshed? GiveCar does not replace list objects. */
+        }
+    }
+    if (gave) rm_clear_last_acquired(profile);
+    void *sel = *(void **)((char *)pd + 0x2a0);
+    if (!sel || !rm_owns_key(pd, sel)) {
+        void *list = *(void **)((char *)pd + 0x2a8);
+        int n = il2_list_size(list);
+        void **items = il2_list_items(list);
+        if (items && n > 0) {
+            int bestPP = -1;
+            void *newKey = NULL;
+            for (int i = 0; i < n; i++) {
+                void *car = items[i];
+                if (!car) continue;
+                int pp = *(int *)((char *)car + 0xa4);
+                if (pp > bestPP) {
+                    bestPP = pp;
+                    newKey = *(void **)((char *)car + 0x10);
+                }
+            }
+            if (newKey) rm_select_key(profile, newKey);
+        }
+    }
+    rm_refresh_owned_and_selected();
+    rm_request_save();
+    return 0;
+}
+
+static int rm_revoke_all_cars_action(void) {
+    void *profile = rm_get_profile();
+    if (!profile) return -2;
+    void *pd = *(void **)((char *)profile + 0x18);
+    if (!pd) return -2;
+    void *cars = *(void **)((char *)pd + 0x2a8);
+    rm_list_clear(cars);
+    void *newcars = *(void **)((char *)pd + 0x2b8);
+    rm_list_clear(newcars);
+    rm_clear_last_acquired(profile);
+    void *def = rm_get_default_key();
+    if (def) rm_select_key(profile, def);
+    else rm_refresh_current_physics();
+    rm_refresh_owned_and_selected();
+    rm_request_save();
+    return 0;
+}
+
+static int rm_set_upgrade_level_action(int type, int level) {
+    if (type < 0 || type >= RM_UPGRADE_COUNT) return -1;
+    int lvl = rm_clamp5(level);
+    void *profile = rm_get_profile();
+    if (!profile) return -2;
+    void *car = rm_get_selected_owned_car(profile);
+    if (!car) return -3;
+    if (!rm_set_status_level(car, type, lvl, lvl)) return -4;
+    rm_refresh_current_physics();
+    rm_request_car_select_refresh();
+    rm_request_save();
+    rm_refresh_owned_and_selected();
+    return 0;
+}
+
+static int rm_apply_all_upgrades_action(int level) {
+    int lvl = rm_clamp5(level);
+    void *profile = rm_get_profile();
+    if (!profile) return -2;
+    void *car = rm_get_selected_owned_car(profile);
+    if (!car) return -3;
+    rm_set_all_statuses_for_car(car, lvl, lvl);
+    rm_refresh_current_physics();
+    rm_request_car_select_refresh();
+    rm_request_save();
+    rm_refresh_owned_and_selected();
+    return 0;
+}
+
+static int rm_apply_all_cars_upgrades_action(int level) {
+    int lvl = rm_clamp5(level);
+    void *profile = rm_get_profile();
+    if (!profile) return -2;
+    void *pd = *(void **)((char *)profile + 0x18);
+    if (!pd) return -2;
+    void *list = *(void **)((char *)pd + 0x2a8);
+    int n = il2_list_size(list);
+    void **items = il2_list_items(list);
+    void *sel_key = *(void **)((char *)pd + 0x2a0);
+    int cars_changed = 0, statuses_changed = 0, pp_recalc = 0;
+    if (items) {
+        for (int i = 0; i < n; i++) {
+            void *car = items[i];
+            if (!car) continue;
+            int cnt = rm_set_all_statuses_for_car(car, lvl, lvl);
+            if (cnt > 0) {
+                cars_changed++;
+                statuses_changed += cnt;
+            }
+            void *key = *(void **)((char *)car + 0x10);
+            if (key && !il2_str_eq(key, sel_key)) {
+                rm_recalc_owned_car_pp(profile, car);
+                pp_recalc++;
+            }
+        }
+    }
+    LOGI("all-cars upgrades level=%d cars=%d statuses=%d pp_recalc=%d",
+         lvl, cars_changed, statuses_changed, pp_recalc);
+    if (cars_changed > 0) {
+        rm_refresh_current_physics(); /* restores profile caches + selected car PP */
+        rm_request_car_select_refresh();
+        rm_request_save();
+    }
+    rm_refresh_owned_and_selected();
+    return 0;
+}
+
+static void exec_cmd(Cmd *c) {
+    c->result = 0;
+    c->rc = 0;
+    switch (c->op) {
+        case OP_REFRESH_CARS:
+            c->rc = rm_refresh_cars_action();
+            break;
+        case OP_GIVE_CAR:
+            c->rc = rm_give_car_action(c->a0);
+            break;
+        case OP_REVOKE_CAR:
+            c->rc = rm_revoke_car_action(c->a0);
+            break;
+        case OP_GIVE_ALL_CARS:
+            c->rc = rm_give_all_cars_action();
+            break;
+        case OP_REVOKE_ALL_CARS:
+            c->rc = rm_revoke_all_cars_action();
+            break;
+        case OP_SET_UPGRADE_LEVEL:
+            c->rc = rm_set_upgrade_level_action(c->a0, c->a1);
+            break;
+        case OP_GIVE_ALL_UPGRADES:
+            c->rc = rm_apply_all_upgrades_action(5);
+            break;
+        case OP_REVOKE_ALL_UPGRADES:
+            c->rc = rm_apply_all_upgrades_action(0);
+            break;
+        case OP_GIVE_ALL_CARS_UPGRADES:
+            c->rc = rm_apply_all_cars_upgrades_action(5);
+            break;
+        case OP_REVOKE_ALL_CARS_UPGRADES:
+            c->rc = rm_apply_all_cars_upgrades_action(0);
+            break;
+        default:
+            c->rc = -1;
+            break;
+    }
+}
+
+static void drain_commands(void) {
+    if (tl_in_drain) return;
+    tl_in_drain = 1;
+    for (;;) {
+        Cmd *c = NULL;
+        pthread_mutex_lock(&g_cmd_mu);
+        for (int i = 0; i < CMD_SLOTS; i++) {
+            if (g_cmds[i].state == 1) {
+                c = &g_cmds[i];
+                c->state = 2;
+                break;
+            }
+        }
+        if (!c) {
+            __atomic_store_n(&g_has_pending, 0, __ATOMIC_RELEASE);
+            pthread_mutex_unlock(&g_cmd_mu);
+            break;
+        }
+        pthread_mutex_unlock(&g_cmd_mu);
+        exec_cmd(c);
+        pthread_mutex_lock(&g_cmd_mu);
+        if (c->state == 2) c->state = 3;
+        else if (c->state == 4) c->state = 0;
+        pthread_cond_broadcast(&g_cmd_cv);
+        pthread_mutex_unlock(&g_cmd_mu);
+    }
+    tl_in_drain = 0;
+}
+
+/* Execute a resource command on the Unity main thread and wait for result. */
+static int rm_dispatch_sync(int op, int a0, int a1, int *out_result) {
+    if (!__atomic_load_n(&g_dispatch_ready, __ATOMIC_ACQUIRE))
+        return -10;
+    int mytid = current_tid();
+    if (tl_is_unity ||
+        (g_unity_tid && mytid == __atomic_load_n(&g_unity_tid, __ATOMIC_ACQUIRE))) {
+        Cmd tmp;
+        memset(&tmp, 0, sizeof(tmp));
+        tmp.state = 2;
+        tmp.op = op;
+        tmp.a0 = a0;
+        tmp.a1 = a1;
+        exec_cmd(&tmp);
+        if (out_result) *out_result = tmp.result;
+        return tmp.rc;
+    }
+    pthread_mutex_lock(&g_cmd_mu);
+    Cmd *c = NULL;
+    for (int i = 0; i < CMD_SLOTS; i++) {
+        if (g_cmds[i].state == 0) {
+            c = &g_cmds[i];
+            break;
+        }
+    }
+    if (!c) {
+        pthread_mutex_unlock(&g_cmd_mu);
+        return -2;
+    }
+    memset(c, 0, sizeof(*c));
+    c->state = 1;
+    c->op = op;
+    c->a0 = a0;
+    c->a1 = a1;
+    __atomic_store_n(&g_has_pending, 1, __ATOMIC_RELEASE);
+
+    struct timespec ts;
+    clock_gettime(CLOCK_REALTIME, &ts);
+    ts.tv_sec += 3;
+    int rc = 0;
+    while (c->state == 1 || c->state == 2) {
+        int wr = pthread_cond_timedwait(&g_cmd_cv, &g_cmd_mu, &ts);
+        if (wr == ETIMEDOUT) {
+            if (c->state == 1) {
+                c->state = 0;
+                rc = -3;
+            } else if (c->state == 2) {
+                c->state = 4; /* abandoned; hook will free it after exec */
+                rc = -4;
+            }
+            break;
+        }
+    }
+    if (rc == 0) {
+        rc = c->rc;
+        if (out_result) *out_result = c->result;
+        if (c->state == 3) c->state = 0;
+    }
+    pthread_mutex_unlock(&g_cmd_mu);
+    return rc;
+}
+
+/* ------------------------------------------------------------------ */
+/* Hooks                                                               */
+/* ------------------------------------------------------------------ */
+static ModHook h_spend_fuel, h_get_fuel;
+static ModHook h_get_account, h_get_boost_used;
+static ModHook h_calc_rating, h_rsr_fixed_update;
+static ModHook h_car_select_update, h_delta_time;
+
+/* --- Fuel ---------------------------------------------------------- */
+static int (*volatile orig_spend_fuel)(void *, int);
+
+static int hook_spend_fuel(void *self, int amount) {
+    if (flag_on(FLAG_INFINITE_FUEL)) {
+        (void)self;
+        (void)amount;
+        return 1;
+    }
+    if (!orig_spend_fuel) return 0;
+    return orig_spend_fuel(self, amount);
+}
+
+static int (*volatile orig_get_fuel)(void *);
+
+static int hook_get_fuel(void *self) {
+    if (!orig_get_fuel) return 0;
+    int r = orig_get_fuel(self);
+    if (flag_on(FLAG_INFINITE_FUEL) && self) {
+        void *pd = *(void **)((char *)self + 0x18);
+        if (pd) {
+            int (*current_max_fuel)(void) = (int (*)(void))(g_base + 0x8286fcu);
+            return current_max_fuel();
+        }
+    }
+    return r;
+}
+
+/* --- Super nitrous (count + used hooks; eligibility via g_dyn) ------ */
+static void *(*volatile orig_get_account)(void *);
+
+static void *hook_get_account(void *self) {
+    if (!orig_get_account) return NULL;
+    void *acct = orig_get_account(self);
+    if (acct && flag_on(FLAG_SUPER_NITROUS)) {
+        /* Account +0x64 = SuperNitrous. Do NOT touch +0x5c Gold/+0x60 Cash. */
+        *(int32_t *)((char *)acct + 0x64) = 999;
+    }
+    return acct;
+}
+
+static int (*volatile orig_get_boost_used)(void *);
+
+static int hook_get_boost_used(void *self) {
+    if (flag_on(FLAG_SUPER_NITROUS)) return 0;
+    if (!orig_get_boost_used) return 0;
+    return orig_get_boost_used(self);
+}
+
+/* --- Auto perfect shift -------------------------------------------- */
+static uintptr_t get_local_human_car(uintptr_t base) {
+    uintptr_t slot = *(uintptr_t *)(base + 0x18af978u);
+    if (slot < 0x10000u) return 0;
+    uintptr_t klass = *(uintptr_t *)slot;
+    if (klass < 0x10000u || (klass & 7u)) return 0;
+    uintptr_t statics = *(uintptr_t *)(klass + 0xa0u);
+    if (statics < 0x10000u || (statics & 7u)) return 0;
+    uintptr_t mgr = *(uintptr_t *)statics;
+    if (mgr < 0x10000u || (mgr & 7u)) return 0;
+    typedef uintptr_t (*GetLocalFn)(uintptr_t, uint64_t);
+    uintptr_t local = ((GetLocalFn)(base + 0x848b88u))(mgr, 0);
+    if (local < 0x10000u || (local & 7u)) return 0;
+    return *(uintptr_t *)(local + 0x10u);
+}
+
+static void (*volatile orig_calc_rating)(void *);
+
+static void hook_calc_rating(void *gcl) {
+    if (!orig_calc_rating) return;
+    orig_calc_rating(gcl);
+    if (!flag_on(FLAG_AUTO_SHIFT) || !gcl) return;
+
+    char *g = (char *)gcl;
+    if (*(int32_t *)(g + 0x28) != 8) return; /* GearChangeRating.Perfect */
+    if (*(int32_t *)(g + 0x2c) != 3) return; /* RPMRegion.Now */
+    float n = *(float *)(g + 0x4c);
+    float pstart = *(float *)(g + 0x5c);
+    float pend = *(float *)(g + 0x60);
+    if (!(n >= pstart && n <= pend)) return;
+
+    void *car = *(void **)(g + 0xa0);
+    if (!car) return;
+
+    uintptr_t human = get_local_human_car(g_base);
+    if (human && human != (uintptr_t)car) return;
+
+    void *gearbox = *(void **)((char *)car + 0x40);
+    if (!gearbox) return;
+    int cur_gear = *(int32_t *)((char *)gearbox + 0x28);
+    if (cur_gear < 1) return;
+    float clutch = *(float *)((char *)gearbox + 0x38);
+    if (clutch < 1.0f) return;
+
+    typedef uint64_t (*GearShiftUpFn)(void *, uint64_t);
+    if (!(((GearShiftUpFn)(g_base + 0x7f4118u))(gearbox, 0) & 1u)) return;
+
+    void *engine = *(void **)((char *)car + 0x38);
+    if (engine) {
+        typedef void (*SetBustingFn)(void *, uint64_t, uint64_t);
+        ((SetBustingFn)(g_base + 0x5d3c9cu))(engine, 0, 0);
+    }
+
+    int new_gear = *(int32_t *)((char *)gearbox + 0x28);
+    typedef void (*GearUpFn)(void *, uint64_t, uint64_t);
+    ((GearUpFn)(g_base + 0x7f6a68u))(gcl, (uint64_t)(new_gear == 1), 0);
+}
+
+/* --- Instant win --------------------------------------------------- */
+static void (*volatile orig_rsr_fixed_update)(void *);
+
+static void hook_rsr_fixed_update(void *self) {
+    if (!orig_rsr_fixed_update) return;
+    if (flag_on(FLAG_INSTANT_WIN) && self) {
+        char *rsr = (char *)self;
+        void *human = *(void **)(rsr + 0x20);
+        if (human && *(uint8_t *)(rsr + 0x50) == 0) {
+            float race_dist = *(float *)(rsr + 0x40);
+            float *dist = (float *)((char *)human + 0xb8);
+            if (*dist <= race_dist) *dist = race_dist + 0.01f;
+            void *timer = *(void **)(rsr + 0x30);
+            if (timer) {
+                *(float *)((char *)timer + 0x2c) = 0.001f;
+                *(float *)((char *)timer + 0x30) = 0.001f;
+                float mph = *(float *)((char *)human + 0xc8) * 2.23694f;
+                *(float *)((char *)timer + 0x40) = mph;
+                *(float *)((char *)timer + 0x44) = mph;
+            }
+            *(float *)(rsr + 0x44) = 0.001f;
+            *(uint8_t *)(rsr + 0x50) = 1;
+        }
+    }
+    orig_rsr_fixed_update(self);
+}
+
+/* --- Deferred My Cars list refresh -------------------------------- */
+static void (*volatile orig_car_select_update)(void *);
+
+static void hook_car_select_update(void *self) {
+    if (orig_car_select_update) orig_car_select_update(self);
+    if (self && __atomic_exchange_n(&g_refresh_car_select, 0, __ATOMIC_ACQ_REL))
+        rm_rebuild_car_select_screen(self);
+}
+
+/* --- Unity main-thread per-frame drain ----------------------------- */
+static float (*volatile orig_delta_time)(void);
+
+static float hook_get_delta_time(void) {
+    if (!tl_is_unity) {
+        tl_is_unity = 1;
+        __atomic_store_n(&g_unity_tid, current_tid(), __ATOMIC_RELEASE);
+    }
+    if (__atomic_load_n(&g_has_pending, __ATOMIC_ACQUIRE))
+        drain_commands();
+    if (orig_delta_time) return orig_delta_time();
+    return 0.0f;
+}
+
+/* ------------------------------------------------------------------ */
+/* Hook installation                                                   */
+/* ------------------------------------------------------------------ */
+typedef struct {
+    ModHook *hook;
+    uint32_t offset;
+    void *replacement;
+    void **orig_slot;
+    const char *name;
+} HookDef;
+
+static void install_hooks(void) {
+    HookDef defs[] = {
+        { &h_spend_fuel,       0x616114u, (void *)hook_spend_fuel,       (void **)&orig_spend_fuel,       "SpendFuel" },
+        { &h_get_fuel,         0x616224u, (void *)hook_get_fuel,         (void **)&orig_get_fuel,         "GetFuel" },
+        { &h_get_account,      0x6abf78u, (void *)hook_get_account,      (void **)&orig_get_account,      "UserManager.get_currentAccount" },
+        { &h_get_boost_used,   0x611230u, (void *)hook_get_boost_used,   (void **)&orig_get_boost_used,   "PlayerProfile.get_BoostNitrousUsed" },
+        { &h_calc_rating,      0x7f6308u, (void *)hook_calc_rating,      (void **)&orig_calc_rating,      "GearChangeLogic.CalculateChangeGearRating" },
+        { &h_rsr_fixed_update, 0x7d8fd0u, (void *)hook_rsr_fixed_update, (void **)&orig_rsr_fixed_update, "RaceStateRace.FixedUpdate" },
+        { &h_car_select_update, 0x74fc0cu, (void *)hook_car_select_update, (void **)&orig_car_select_update, "CarSelectScreen.Update" },
+    };
+    for (size_t i = 0; i < sizeof(defs) / sizeof(defs[0]); i++) {
+        /* The _ex variant publishes the trampoline into the orig_* slot before
+         * patching the target, so a concurrent UnityMain call can never enter
+         * a replacement while its original pointer is still NULL. */
+        int rc = mod_hook_install_b_offset_ex(defs[i].hook, defs[i].offset,
+                                              defs[i].replacement, defs[i].orig_slot);
+        if (rc == 0) LOGI("hook %s @0x%x OK", defs[i].name, defs[i].offset);
+        else LOGE("hook %s @0x%x FAIL rc=%d", defs[i].name, defs[i].offset, rc);
+    }
+
+    /* Install per-frame deltaTime hook last. */
+    int rc = mod_hook_install_b_offset_ex(&h_delta_time, 0x1129010u,
+                                          (void *)hook_get_delta_time,
+                                          (void **)&orig_delta_time);
+    if (rc == 0) {
+        __atomic_store_n(&g_dispatch_ready, 1, __ATOMIC_RELEASE);
+        LOGI("hook Time.get_deltaTime @0x1129010 OK");
+    } else {
+        LOGE("hook Time.get_deltaTime @0x1129010 FAIL rc=%d", rc);
+    }
+}
+
+static void ensure_init(void) {
+    if (__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE)) return;
+    uintptr_t base = mod_find_libil2cpp_base();
+    if (!base) return;
+    g_base = base;
+    LOGI("libil2cpp base = 0x%lx", (unsigned long)base);
+    install_hooks();
+    apply_flag_patches();
+    __atomic_store_n(&g_initialized, 1, __ATOMIC_RELEASE);
+}
+
+/* ------------------------------------------------------------------ */
+/* JNI entry points                                                    */
+/* ------------------------------------------------------------------ */
+static int rm_ready_or_init(void) {
+    if (!__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE))
+        ensure_init();
+    return __atomic_load_n(&g_dispatch_ready, __ATOMIC_ACQUIRE) ? 0 : -10;
+}
+
+JNIEXPORT void JNICALL
+Java_com_bossalien_racer01_ModMenu_nativeInit(JNIEnv *env, jclass cls) {
+    (void)env;
+    (void)cls;
+    ensure_init();
+}
+
+JNIEXPORT void JNICALL
+Java_com_bossalien_racer01_ModMenu_nativeSetFlag(JNIEnv *env, jclass cls, jint id, jint value) {
+    (void)env;
+    (void)cls;
+    if (id < 0 || id >= 32) return;
+    __atomic_store_n(&g_flags[(int)id], value ? 1 : 0, __ATOMIC_RELAXED);
+    if (!__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE)) ensure_init();
+    apply_flag_patches();
+}
+
+JNIEXPORT jint JNICALL
+Java_com_bossalien_racer01_ModMenu_nativeGetFlag(JNIEnv *env, jclass cls, jint id) {
+    (void)env;
+    (void)cls;
+    if (id < 0 || id >= 32) return 0;
+    return __atomic_load_n(&g_flags[(int)id], __ATOMIC_RELAXED);
+}
+
+JNIEXPORT void JNICALL
+Java_com_bossalien_racer01_ModMenu_nativeSetNumber(JNIEnv *env, jclass cls, jint id, jint value) {
+    (void)env;
+    (void)cls;
+    if (id >= 0 && id < 32)
+        __atomic_store_n(&g_numbers[(int)id], value, __ATOMIC_RELAXED);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_bossalien_racer01_ModMenu_nativeGetCarCount(JNIEnv *env, jclass cls) {
+    (void)env;
+    (void)cls;
+    if (rm_ready_or_init() != 0) return g_car_count;
+    rm_dispatch_sync(OP_REFRESH_CARS, 0, 0, NULL);
+    return g_car_count;
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_bossalien_racer01_ModMenu_nativeGetCarName(JNIEnv *env, jclass cls, jint idx) {
+    (void)cls;
+    if (!env) return NULL;
+    if (rm_ready_or_init() != 0) return NULL;
+    if (!__atomic_load_n(&g_cars_built, __ATOMIC_ACQUIRE))
+        rm_dispatch_sync(OP_REFRESH_CARS, 0, 0, NULL);
+    if (idx < 0 || idx >= g_car_count) return NULL;
+    return (*env)->NewStringUTF(env, g_cars[idx].display);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_bossalien_racer01_ModMenu_nativeIsCarOwned(JNIEnv *env, jclass cls, jint idx) {
+    (void)env;
+    (void)cls;
+    if (rm_ready_or_init() != 0) return 0;
+    if (!__atomic_load_n(&g_state_valid, __ATOMIC_ACQUIRE))
+        rm_dispatch_sync(OP_REFRESH_CARS, 0, 0, NULL);
+    if (idx < 0 || idx >= RM_MAX_CARS) return 0;
+    return __atomic_load_n(&g_car_owned[idx], __ATOMIC_RELAXED) ? 1 : 0;
+}
+
+JNIEXPORT void JNICALL
+Java_com_bossalien_racer01_ModMenu_nativeGiveCar(JNIEnv *env, jclass cls, jint idx) {
+    (void)env;
+    (void)cls;
+    if (rm_ready_or_init() != 0) return;
+    rm_dispatch_sync(OP_GIVE_CAR, idx, 0, NULL);
+}
+
+JNIEXPORT void JNICALL
+Java_com_bossalien_racer01_ModMenu_nativeRevokeCar(JNIEnv *env, jclass cls, jint idx) {
+    (void)env;
+    (void)cls;
+    if (rm_ready_or_init() != 0) return;
+    rm_dispatch_sync(OP_REVOKE_CAR, idx, 0, NULL);
+}
+
+JNIEXPORT void JNICALL
+Java_com_bossalien_racer01_ModMenu_nativeGiveAllCars(JNIEnv *env, jclass cls) {
+    (void)env;
+    (void)cls;
+    if (rm_ready_or_init() != 0) return;
+    rm_dispatch_sync(OP_GIVE_ALL_CARS, 0, 0, NULL);
+}
+
+JNIEXPORT void JNICALL
+Java_com_bossalien_racer01_ModMenu_nativeRevokeAllCars(JNIEnv *env, jclass cls) {
+    (void)env;
+    (void)cls;
+    if (rm_ready_or_init() != 0) return;
+    rm_dispatch_sync(OP_REVOKE_ALL_CARS, 0, 0, NULL);
+}
+
+static const char *g_upgrade_names[RM_UPGRADE_COUNT] = {
+    "Engine", "Turbo", "Intake", "Nitrous", "Body", "Tires", "Transmission"
+};
+
+JNIEXPORT jint JNICALL
+Java_com_bossalien_racer01_ModMenu_nativeGetUpgradeCount(JNIEnv *env, jclass cls) {
+    (void)env;
+    (void)cls;
+    return RM_UPGRADE_COUNT;
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_bossalien_racer01_ModMenu_nativeGetUpgradeName(JNIEnv *env, jclass cls, jint idx) {
+    (void)cls;
+    if (!env || idx < 0 || idx >= RM_UPGRADE_COUNT) return NULL;
+    return (*env)->NewStringUTF(env, g_upgrade_names[idx]);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_bossalien_racer01_ModMenu_nativeGetUpgradeLevel(JNIEnv *env, jclass cls, jint idx) {
+    (void)env;
+    (void)cls;
+    if (rm_ready_or_init() != 0) return 0;
+    if (!__atomic_load_n(&g_state_valid, __ATOMIC_ACQUIRE))
+        rm_dispatch_sync(OP_REFRESH_CARS, 0, 0, NULL);
+    if (idx < 0 || idx >= RM_UPGRADE_COUNT) return 0;
+    return __atomic_load_n(&g_upg_levels[idx], __ATOMIC_RELAXED);
+}
+
+JNIEXPORT void JNICALL
+Java_com_bossalien_racer01_ModMenu_nativeSetUpgradeLevel(JNIEnv *env, jclass cls, jint idx, jint level) {
+    (void)env;
+    (void)cls;
+    if (rm_ready_or_init() != 0) return;
+    rm_dispatch_sync(OP_SET_UPGRADE_LEVEL, idx, level, NULL);
+}
+
+JNIEXPORT void JNICALL
+Java_com_bossalien_racer01_ModMenu_nativeGiveAllUpgrades(JNIEnv *env, jclass cls) {
+    (void)env;
+    (void)cls;
+    if (rm_ready_or_init() != 0) return;
+    rm_dispatch_sync(OP_GIVE_ALL_UPGRADES, 0, 0, NULL);
+}
+
+JNIEXPORT void JNICALL
+Java_com_bossalien_racer01_ModMenu_nativeRevokeAllUpgrades(JNIEnv *env, jclass cls) {
+    (void)env;
+    (void)cls;
+    if (rm_ready_or_init() != 0) return;
+    rm_dispatch_sync(OP_REVOKE_ALL_UPGRADES, 0, 0, NULL);
+}
+
+JNIEXPORT void JNICALL
+Java_com_bossalien_racer01_ModMenu_nativeGiveAllCarsUpgrades(JNIEnv *env, jclass cls) {
+    (void)env;
+    (void)cls;
+    if (rm_ready_or_init() != 0) return;
+    rm_dispatch_sync(OP_GIVE_ALL_CARS_UPGRADES, 0, 0, NULL);
+}
+
+JNIEXPORT void JNICALL
+Java_com_bossalien_racer01_ModMenu_nativeRevokeAllCarsUpgrades(JNIEnv *env, jclass cls) {
+    (void)env;
+    (void)cls;
+    if (rm_ready_or_init() != 0) return;
+    rm_dispatch_sync(OP_REVOKE_ALL_CARS_UPGRADES, 0, 0, NULL);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_bossalien_racer01_ModMenu_nativeGetSelectedCarName(JNIEnv *env, jclass cls) {
+    (void)cls;
+    if (!env) return NULL;
+    if (rm_ready_or_init() != 0) return NULL;
+    if (!__atomic_load_n(&g_state_valid, __ATOMIC_ACQUIRE))
+        rm_dispatch_sync(OP_REFRESH_CARS, 0, 0, NULL);
+    return (*env)->NewStringUTF(env, g_selected_name);
+}

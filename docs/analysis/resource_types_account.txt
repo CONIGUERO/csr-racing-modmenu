@@ -1,0 +1,77 @@
+TYPE 2869 [Assembly-CSharp.dll] WorldTourBoostNitrous fields=1 methods=9
+  +0x10 m_SuperNitrousStatus
+TYPE 2872 [Assembly-CSharp.dll] BoostNitrous fields=2 methods=13
+  +0x0 FinalBossEvents
+  +0x8 ChallengeBossEvents
+TYPE 3079 [Assembly-CSharp.dll] GameStateFacade fields=5 methods=69
+  +0x10 canOfferSuperNitrous
+  +0x18 currentWorldTourSequenceID
+  +0x0 <>f__am$cache0
+  +0x8 <>f__am$cache1
+  +0x10 <>f__am$cache2
+TYPE 3632 [Assembly-CSharp.dll] Account fields=31 methods=15
+  +0x10 Username
+  +0x18 Password
+  +0x20 LastUsed
+  +0x28 FBAccessToken
+  +0x30 FBExpirationDate
+  +0x38 LastUTCTime
+  +0x48 LastTimeDifference
+  +0x58 LastTimeDifferenceSet
+  +0x59 lastTimeDiffRelevant
+  +0x5c Gold
+  +0x60 Cash
+  +0x64 SuperNitrous
+  +0x68 RaceCrew
+  +0x70 GCid
+  +0x78 branchName
+  +0x80 forcedBranchName
+  +0x88 IntroMessageJson
+  +0x90 ABTestBucketName
+  +0x98 ABTestCode
+  +0xa0 DeviceToken
+  +0xa8 BAM
+  +0xb0 ServerLastSavedProfileProductVersion
+  +0xb8 MPToken
+  +0xc0 RYFToken
+  +0xc8 IsBanned
+  +0xcc ClientAction
+  +0xd0 ClientActionTextTitle
+  +0xd8 ClientActionTextBody
+  +0xe0 mCollectUsageData
+  +0xe8 mIPAddress
+  +0x0 tempAccountName
+TYPE 3646 [Assembly-CSharp.dll] UserManager fields=14 methods=52
+  +0x0 LoggedInEvent
+  +0x8 LoginFailedEvent
+  +0x10 UserChangedEvent
+  +0x18 <Instance>k__BackingField
+  +0x18 <deviceAccounts>k__BackingField
+  +0x20 webClient
+  +0x28 webRequest
+  +0x30 loggedIn
+  +0x31 debugResetPurchasesOnNextLogin
+  +0x34 timeSinceLastDeviceTokenCheck
+  +0x38 <error>k__BackingField
+  +0x40 <requestState>k__BackingField
+  +0x48 <currentAccount>k__BackingField
+  +0x50 attemptingConnectAccount
+TYPE 3693 [Assembly-CSharp.dll] CSRProduct fields=10 methods=23
+  +0x10 <Code>k__BackingField
+  +0x18 <SortIndex>k__BackingField
+  +0x1c <Gold>k__BackingField
+  +0x20 <BonusGold>k__BackingField
+  +0x24 <Cash>k__BackingField
+  +0x28 <BonusCash>k__BackingField
+  +0x2c <NumSuperNitros>k__BackingField
+  +0x30 <NumRaceCrew>k__BackingField
+  +0x34 <Sticker>k__BackingField
+  +0x38 <IsConsumable>k__BackingField
+TYPE 3696 [Assembly-CSharp.dll] ProductManager fields=3 methods=9
+  +0x0 <Instance>k__BackingField
+  +0x0 inAppPurchasesAsset
+  +0x18 mConsumables
+TYPE 3701 [Assembly-CSharp.dll] ReceiptProcessor fields=3 methods=9
+  +0x10 pendingReceipts
+  +0x18 waitingForResponse
+  +0x20 _revenueTrackingConfiguration

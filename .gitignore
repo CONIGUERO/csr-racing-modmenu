@@ -1,0 +1,31 @@
+# Downloaded toolchain jars
+/tools/
+
+# Build outputs and intermediates (compiled binaries, signed APKs)
+/build/
+/dist/
+
+# Signing material
+*.keystore
+*.jks
+*.idsig
+
+# Local/prebuilt binaries and large game assets
+*.apk
+*.apk.idsig
+*.dex
+*.so
+*.jar
+*.class
+*.obb
+*.dat
+*.raw
+*.arsc
+*.bin
+*.jpg
+*.jpeg
+*.png
+
+# Python
+__pycache__/
+*.pyc

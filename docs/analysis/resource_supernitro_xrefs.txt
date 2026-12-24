@@ -1,0 +1,53 @@
+== target 0x5b6440 ==
+  0x6af670 in UserManager.UpdateUserAccountFromPurchaseResult (0x6af554+0x11c)
+== target 0x5b6448 ==
+  0x63be38 in ProductManager.InAppPurchasesReady (0x63b998+0x4a0)
+  0x63bee4 in ProductManager.InAppPurchasesReady (0x63b998+0x54c)
+== target 0x5d3d14 ==
+  0x748ae8 in CarPhysics.CalculateWeightTransfer (0x748a74+0x74)
+  0x8b26f4 in RaceHUDController.Update (0x8b2480+0x274)
+== target 0x5d3d1c ==
+  0x749fdc in CarPhysicsSetupCreator.ApplySuperNitrous (0x749f88+0x54)
+== target 0x5d3d28 ==
+== target 0x5d3d30 ==
+  0x74a004 in CarPhysicsSetupCreator.ApplySuperNitrous (0x749f88+0x7c)
+== target 0x5d3f48 ==
+  0x5d3f2c in Engine.ResetEngine (0x5d3e64+0xc8)
+== target 0x611204 ==
+  0x673ae4 in BoostNitrous.TryGetBossChallenge (0x673890+0x254)
+  0x674408 in BoostNitrous.DoRaceReward (0x674278+0x190)
+  0x737320 in CareerModeMapScreen.ShowWorldTourHighStakesIfRequired (0x736bf4+0x72c)
+== target 0x611230 ==
+  0x673494 in BoostNitrous.HaveBoostNitrous (0x67341c+0x78)
+  0x673a58 in BoostNitrous.TryGetBossChallenge (0x673890+0x1c8)
+  0x674398 in BoostNitrous.DoRaceReward (0x674278+0x120)
+  0x6743d8 in BoostNitrous.DoRaceReward (0x674278+0x160)
+  0x6743f0 in BoostNitrous.DoRaceReward (0x674278+0x178)
+  0x73727c in CareerModeMapScreen.ShowWorldTourHighStakesIfRequired (0x736bf4+0x688)
+== target 0x63b5e8 ==
+  0x6de74c in <RebuildIAPCarsProductListMenu>c__AnonStorey2.<>m__0 (0x6de6b8+0x94)
+  0x6eb188 in ShowroomScreen.SetUpScreenForOfferPack (0x6eb064+0x124)
+  0x6eb1c4 in ShowroomScreen.SetUpScreenForOfferPack (0x6eb064+0x160)
+  0x725a08 in ShopListItem.Create (0x7252f0+0x718)
+  0x725c88 in ShopListItem.Create (0x7252f0+0x998)
+  0x725f60 in ShopListItem.GetButtonText (0x725ee4+0x7c)
+  0x72a9d0 in ShopScreen.OnItemClick (0x72a948+0x88)
+  0x72afcc in ShopScreen.OnBuyDirectPurchase (0x72af8c+0x40)
+  0x72b934 in ShopScreen.RebuildRaceCrewMenu (0x72b85c+0xd8)
+  0x72cdf8 in ShopScreen.OnBuySuperNitrous (0x72cddc+0x1c)
+  0x72cf78 in ShopScreen.OnBuyRaceCrew (0x72cf5c+0x1c)
+  0x78ceb4 in OfferPackShopListItem.Create (0x78cdf4+0xc0)
+  0x78d018 in OfferPackShopListItem.Create (0x78cdf4+0x224)
+  0x78d058 in OfferPackShopListItem.Create (0x78cdf4+0x264)
+== target 0x66df5c ==
+  0x736cdc in CareerModeMapScreen.ShowWorldTourHighStakesIfRequired (0x736bf4+0xe8)
+== target 0x72cb40 ==
+== target 0x72cbac ==
+== target 0x72cddc ==
+== target 0x749f88 ==
+  0x647f90 in RaceCar.Initialise (0x647d84+0x20c)
+== target 0x7ebd1c ==
+== target 0x7ebd24 ==
+  0x8f3618 in CrewStateDismissScreenWithSuperNitrousCheck.OnExit (0x8f33d8+0x240)
+  0x8f3630 in CrewStateDismissScreenWithSuperNitrousCheck.OnExit (0x8f33d8+0x258)
+== target 0x8f33b8 ==

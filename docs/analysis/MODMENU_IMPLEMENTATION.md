@@ -1,0 +1,125 @@
+# CSR Racing 5.1.5 — Mod Menu Implementation (v6: wide browser-style Resource Manager)
+
+## v6 Resources redesign (current)
+
+- **Wider Resource Manager:** panel width is now `min(screenWidth - 24dp, max(320dp, 72% screenWidth))`
+  so the tab uses much more horizontal space while staying inside screen margins.
+- **Browser-style tabs:** compact `CARS` / `UPGRADES` tabs with top-rounded corners sit in a
+  left-aligned tab strip above a divider and a styled content pane card. Active tab uses the
+  cyan gradient; inactive tab is dark with muted text.
+- **Cars tab:**
+  - Single compact toolbar row: `GIVE ALL`, `REVOKE ALL`, centered page/owned counter, `PREV`, `NEXT`.
+  - Cars are now styled list cards (owned cards get a cyan-tinted fill/stroke and `OWNED` pill;
+    unowned cards get a dark card and `ADD`), with the whole row tappable.
+  - Compact buttons and 88dp scroll area sized to fit landscape screens.
+- **Upgrades tab:**
+  - Single-line selected-car header and one 4-button action row (`MAX ALL`, `ZERO ALL`,
+    `ALL CARS MAX`, `ALL CARS ZERO`).
+  - Each upgrade is a styled card with name left, cyan `LVL n/5` badge, and compact `MAX` / `0` buttons.
+  - Compact `BACK` / `CLOSE` buttons are left/right aligned in the footer instead of full-width bars.
+- Main panel/behavior unchanged from v5; all native hooks, tags, and resource actions preserved.
+
+### v6 artifacts
+
+- `work/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `09b9074b2960ddd7cc8b473666d21ea5c21944c70bd6e8edc9c969192bde4b60`
+- Previous v5 UI APK kept at `work/CSR-Racing-v5.1.5-ModMenu-v5.apk`
+- v4 backup kept at `work/CSR-Racing-v5.1.5-ModMenu-v4-oldui.apk`
+
+## v5 UI redesign
+
+Redesigned the whole in-game overlay to replace the flat/dated panel shown in
+`modmenudesign1.jpg`:
+
+- **Theme:** dark navy vertical gradient panels, rounded corners, cyan accent bar,
+  elevated cards, high-contrast typography, and a cyan-gradient `MOD` launcher button.
+- **Main panel:**
+  - Header with accent bar, `CSR MOD MENU` title, top-right `×` close button, and the
+    `native=OK  flags=0x...` status shown as a compact monospace pill.
+  - Feature toggles are now full-row cards with a custom animated-looking pill
+    switch (drawn with `StateListDrawable` + rounded layers) instead of default
+    Android checkboxes. Tapping anywhere on a row toggles the feature.
+  - Compact footer with `ALL ON` (primary cyan), `ALL OFF`, and accent-outlined
+    `RESOURCES` buttons, sized to fit the landscape game screen.
+- **Resource Manager:**
+  - Matching styled header, active/inactive tab highlighting for `CARS` / `UPGRADES`,
+    card-styled list rows, single-line ellipsized status line, and a compact fixed-height
+    scroll area so the panel fits on screen.
+  - Shared styled button/card helpers for cars, upgrades, paging, and footer actions.
+- **Behavior preserved:** all 5 flags, config persistence, drag-to-move `MOD` button,
+  resource manager commands, and JNI/native symbols are unchanged.
+
+### v5 artifacts
+
+- `work/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `4d8981297d0a9d81aa4d3339f98b7da422e90ac1778f9bc48750f59de2ce484d`
+- Previous signed v4 backup: `work/CSR-Racing-v5.1.5-ModMenu-v4-oldui.apk`
+- Same package name `com.naturalmotion.csrracing`; use an app cloner for a side-by-side
+  install. `resources.arsc` remains `ZIP_STORED`; core game files unchanged.
+
+## Final artifacts (v4)
+
+- `work/CSR-Racing-v5.1.5-ModMenu-v4-oldui.apk` (also copied to `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `da2e6790248f8788ac542ded532503e1f0497722ce93d0921330201e6972ac89`
+
+## Startup crash fix (hook install race)
+
+`startcrash.log` showed SIGSEGV at `pc=0` on UnityMain while `nativeInit()` was still installing inline hooks. Each hook was patched to its replacement before the corresponding `orig_*` trampoline pointer was assigned, so a concurrent UnityMain call into an already-patched function (e.g. `get_BoostNitrousUsed`/`get_currentAccount`) jumped to the replacement, which called a still-NULL original pointer.
+
+Fixed by adding `mod_hook_install_b_ex` / `mod_hook_install_b_offset_ex` in `hook.c`: the trampoline pointer is published atomically into the `orig_*` slot **before** the target instruction is patched. All hook wrappers also null-check their original pointers. No post-install assignment block remains.
+- `v4` fixes Resource Manager upgrade PP refresh: `rm_apply_all_cars_upgrades_action` now recalculates every owned car's `CurrentPPIndex +0xa4` / `TightLoopQuarterMileTime +0xa8` (temporarily pointing `ProfileData.CurrentlySelectedCarDBKey +0x2a0` at each car and calling `UpdateCurrentPhysicsSetup 0x61837c`, which writes PP via `SetPerformancePotentialStats 0x74a6b0`), then restores/refreshes the real current car. A deferred hook on `CarSelectScreen.Update 0x74fc0c` rebuilds the active My Cars list (`CarSelectScreen.Rebuild 0x74f8b0`) after upgrade actions so PP labels refresh without leaving the screen.
+- `v3` adds the **Fix Daily Battle** checkbox (flag id `6`, config key `dailybattle`): dynamically patches/unpatches `PlayerProfile.GetTimeUntilNextDailyBattle` at file offset `0x613e54` (`0x1400004b` `b 0x613f80` ↔ `0x14000031` `b 0x613f18` clamp path).
+- Signed with `work/dailybattle.keystore` (alias `dailybattle`, pass `dailybattle`), v1/v2/v3 verified.
+- Original package name `com.naturalmotion.csrracing` preserved (use an app cloner for side-by-side install).
+- Only changes: patched `classes.dex` (new `com.bossalien.racer01.ModMenu` v2 + existing attach call at end of `CSRPlayerActivity.onCreate`) and new deflated `lib/arm64-v8a/libmodmenu.so`.
+- Original `libil2cpp.so`, `AndroidManifest.xml`, `resources.arsc` (still ZIP_STORED), and all other entries copied unchanged.
+
+## v2 corrections
+
+1. **Draggable MOD button fixed** — `ModMenu.handleTouch` rewritten: uses `getActionMasked`, raw-coordinate delta + touch slop, moves with `view.setX/setY` clamped to screen, click only fires on tap (`performClick`) and not after drag; touch events are consumed.
+2. **Old Unlock / Free Cars and Free / Max Upgrades toggles removed** — main panel now has 4 flags only (IDs preserved): Infinite Fuel `0`, Unlimited Super Nitrous `3`, Auto Perfect Shift `4`, Instant Win Race `5`. Legacy flags 1/2 are ignored/masked from config. Their old hooks (GetOwnedCar auto-grant, GetCurrentCar/GetCurrentCarUpgradeSetup auto-max, upgrade cost getters) and free car-purchase patches were removed.
+3. **Resource Manager panel added** (`RESOURCES` button):
+   - **CARS tab**: paginated list of runtime `CarDatabase.GetAllCars` entries (~163, 20/page), each row toggles give/revoke for that car; `GIVE ALL` / `REVOKE ALL` buttons; page/owned status label.
+   - **UPGRADES tab** (applies to currently selected owned car): per-type rows (`Engine`, `Turbo`, `Intake`, `Nitrous`, `Body`, `Tires`, `Transmission`) with current level `LVL n/5` and `MAX`/`0` buttons; `MAX ALL`/`ZERO ALL` for current car; `ALL CARS MAX`/`ALL CARS ZERO` for all owned cars.
+   - Revocation is clean: cars are removed from `CarsOwned` + `NewCars`, `LastAcquiredCar` cleared, selected car replaced with highest-PP remaining owned car (or database default starter key if none), cached setup/physics rebuilt, profile save requested. Upgrades reset `levelOwned`, `levelFitted`, and `evoOwned` to 0 (max sets all to 5); cached setup/physics rebuilt, save requested. Money/gold balances are never touched.
+4. **Unlimited Super Nitrous now works in all races** — in addition to forcing `HaveBoostNitrous=1`, `Account.SuperNitrous(+0x64)=999` and `BoostNitrousUsed=0`, flag 3 dynamically NOPs the remaining race eligibility branch in `RaceCar.Initialise` at `0x647f68` (`tbz w0,#0,0x647f94` `0x36000160` -> `nop` `0xd503201f`). Human car (`w19&1`) falls through to `ApplySuperNitrous(creator, 1.0f)`; AI still uses factor `0.0f` and returns early. HUD/input/activation are automatic once `Engine+0x80` (+0x84) and `Wheels+0x38` are set. Normal-race rewards skip `DoRaceReward` because `IsHighStakesEvent` is unchanged, so boss-challenge state/used count are not mutated. Patches restored when toggle off.
+
+## Current native hooks / patches
+
+| Feature | Mechanism |
+|---|---|
+| Infinite Fuel (flag 0) | Hooks `PlayerProfile.SpendFuel` `0x616114` (return 1), `PlayerProfile.GetFuel` `0x616224` (return `FuelManager.CurrentMaxFuel 0x8286fc`). |
+| Unlimited Super Nitrous (flag 3) | Hooks `UserManager.get_currentAccount` `0x6abf78` (writes only `Account+0x64=999`), `PlayerProfile.get_BoostNitrousUsed` `0x611230` (return 0). Dynamic patches: `BoostNitrous.HaveBoostNitrous` `0x67341c` -> `mov w0,#1; ret`; `RaceCar.Initialise` gate `0x647f68` -> `nop`. |
+| Auto Perfect Shift (flag 4) | Hook `GearChangeLogic.CalculateChangeGearRating` `0x7f6308`; on Perfect(8)/Now(3) inside perfect window for human car -> `GearBox.GearShiftUp 0x7f4118`, `Engine.set_BustingTheEngine 0x5d3c9c`, `GearChangeLogic.GearUp 0x7f6a68`. |
+| Instant Win Race (flag 5) | Hook `RaceStateRace.FixedUpdate` `0x7d8fd0`; forces human distance > raceDistance, milestone times/speeds, `humanFinishTime=0.001f`, `humanTimeSet=1`; normal RaceComplete/RaceStateEnd flow handles win/rewards. |
+| Fix Daily Battle (flag 6) | Dynamic patch of `PlayerProfile.GetTimeUntilNextDailyBattle` `0x613e54`: `b 0x613f80` → `b 0x613f18` (clamp negative/clock-cheat return path). Restored when unchecked. |
+| Resource Manager actions (no flag) | Hooks `UnityEngine.Time.get_deltaTime` `0x1129010`; JNI calls from Android UI thread enqueue mutex/condvar commands drained on Unity main thread via trampoline, wait up to 3s (re-entrant if already Unity thread). Car enumeration uses `CarDatabase.GetAllCars 0x684524`, `GetCarNiceName 0x68d9fc`; grant uses `PlayerProfile.GiveCar 0x618ba0` after direct owned-list scan (no duplicate); revoke edits `CarsOwned`/`NewCars` lists directly (string compare), uses `ClearLastAcquiredCar 0x618b30`, `set_CurrentlySelectedCarDBKey 0x611f58`, `UpdateCurrentPhysicsSetup 0x61837c`, `CarInfoUI.SetCurrentCarIDKey 0x72f634`; upgrades read the `Dictionary<int,CarUpgradeStatus>` keys/values arrays directly (`dict+0x20` keys int array, `dict+0x28` values pointer array, array data at `+0x20`) rather than generic `get_Item`, so Max/Zero never throws on missing keys; reset/max `levelOwned +0x10`, `levelFitted +0x11`, `evoOwned +0x12` on every status value; save via `PlayerProfileManager.RequestImmediateSaveActiveProfile 0x855d28`. |
+
+JNI methods exported by `libmodmenu.so` (match `ModMenu.smali`):
+`nativeInit`, `nativeSetFlag`, `nativeGetFlag`, `nativeSetNumber`,
+`nativeGetCarCount`, `nativeGetCarName`, `nativeIsCarOwned`, `nativeGiveCar`, `nativeRevokeCar`, `nativeGiveAllCars`, `nativeRevokeAllCars`,
+`nativeGetUpgradeCount`, `nativeGetUpgradeName`, `nativeGetUpgradeLevel`, `nativeSetUpgradeLevel`, `nativeGiveAllUpgrades`, `nativeRevokeAllUpgrades`, `nativeGiveAllCarsUpgrades`, `nativeRevokeAllCarsUpgrades`, `nativeGetSelectedCarName`.
+
+## Build / repack (repository pipeline)
+
+```bash
+./scripts/setup_tools.sh                         # download smali/baksmali jars into tools/
+./build_modmenu.sh /path/to/csr-racing-v5.1.5-freeiap.apk
+# -> dist/CSR-Racing-v5.1.5-ModMenu.apk (signed + verified)
+```
+
+The pipeline accepts the base APK as an argument, decodes its `classes.dex`, installs
+`modmenu/ModMenu.smali`, patches `CSRPlayerActivity.onCreate`, assembles the new dex,
+builds `libmodmenu.so` from `modkit/`, repacks all unrelated APK entries verbatim, signs,
+and verifies the result. Set `KEYSTORE` / `KS_ALIAS` / `KS_PASS` / `KEY_PASS` to sign with
+a custom key, or let it create `build/debug.keystore` automatically.
+
+## Verification done
+
+- `apksigner verify --verbose --print-certs` -> v1/v2/v3 true.
+- `zipfile.testzip()` clean; 2520 entries; `resources.arsc` method 0 and byte-identical; manifest/libil2cpp/libmain/libunity byte-identical; `classes.dex` and `libmodmenu.so` match built artifacts.
+- `DexCheck` confirms 3160 classes, new `ModMenu` v2 with all 20 native methods and attach hook.
+- Native library builds cleanly with clang and `dlopen`s successfully on arm64 Termux; all expected JNI symbols exported; original patch words verified against `libil2cpp.so`.
+- Static analysis only for runtime behavior; smoke-test on cloned install recommended, check `logcat -s CSRModMenu` (expect hook logs, `native=OK` in panel). Subagent reports: `work/analysis/rm_cars.md`, `rm_upgrades.md`, `sn_allraces.md`, `rm_dispatch.md`, `rm_ui.md`.
