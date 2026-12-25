@@ -122,6 +122,36 @@ more issues were fixed:
   not opened over a crew/narrative cutscene screen.
 - added final-screen and XP database log lines for diagnostics.
 
+### v12 fixes (instant map pin refresh for restriction/ladder races)
+
+Instant Progress only called `CareerModeMapScreen.AutoSelectGroupOrEvent`
+(`0x731ff0`) on non-World-Tour events. That advances the selected event pane but
+does not rebuild the map pins:
+
+- career restriction and ladder pins are created by
+  `ProgressionMapPinsDatabase.Populate` (`0x640fb8`) from
+  `RaceEventQuery.GetRestrictionEvent` / `GetLadderEvent`, so the existing pin
+  still points at the completed event because the game normally rebuilds them in
+  `CareerModeMapScreen.OnActivate` / `OnPanelSelected`. v12 clears
+  `CareerModeMapEventSelect.RemoveAll` (`0x68faf8`) and re-runs
+  `CareerModeMapScreen.SingleplayerPanelSetup` (`0x7318dc`), which repopulates the
+  pins and auto-selects the new current event (matching re-entering the map);
+- the refresh branch now checks the active `CareerModeMapScreen` pane
+  (`get_mapPaneSelected` `0x72e0b0`) instead of only `IsWorldTourRace` /
+  scheduled pins, so any event on the TierX/World Tour map (pane `5`, including
+  restriction/ladder pins) uses `TierXManager.RefreshThemeMap` (`0x66a9f8`),
+  which already clears and repopulates all TierX pins; career panes `0..4` use
+  the `RemoveAll` + `SingleplayerPanelSetup` refresh;
+- added refresh log line with pane/EventSelect pointers.
+
+### v12 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v12.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `ce82c92894d016abae346566db537f656307943c3afaede54e4c2b564d0d1fe6`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v11 artifacts
 
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to

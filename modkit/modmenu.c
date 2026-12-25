@@ -993,11 +993,25 @@ static int instant_progress_action(void) {
 
     /* Refresh map / World Tour theme progression to the next event. */
     if (map) {
-        if ((is_wt || sched_pin) && txmgr) {
+        int map_pane = ((int (*)(void))il2_fn(0x72e0b0u))();
+        void *event_select = *(void **)((char *)map + 0x80);
+        LOGI("instant progress: refresh map=%p pane=%d event_select=%p is_wt=%d sched_pin=%p",
+             map, map_pane, event_select, is_wt, sched_pin);
+        if (map_pane == 5 && txmgr) {
             ((void (*)(void *, uint64_t))il2_fn(0x66a9f8u))(txmgr, 0);
             LOGI("instant progress: TierXManager.RefreshThemeMap called");
+        } else if (event_select && map_pane >= 0 && map_pane != 5) {
+            /* Rebuild career map pins and re-run the normal single-player
+             * panel setup. Restriction/ladder pins are created with the
+             * current event data by ProgressionMapPinsDatabase.Populate, so
+             * they only update after the EventSelect is cleared and
+             * repopulated like CareerModeMapScreen.OnActivate does. */
+            ((void (*)(void *, uint64_t))il2_fn(0x68faf8u))(event_select, 0);
+            ((void (*)(void *, uint64_t))il2_fn(0x7318dcu))(map, (uint32_t)map_pane);
+            LOGI("instant progress: career map pins rebuilt (pane=%d)", map_pane);
         } else {
             ((void (*)(void *, uint64_t))il2_fn(0x731ff0u))(map, 0);
+            LOGI("instant progress: AutoSelectGroupOrEvent called");
         }
     }
 
