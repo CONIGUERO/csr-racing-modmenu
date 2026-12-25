@@ -14,6 +14,36 @@ TARGET_DIR = Path("com/bossalien/racer01")
 ATTACH_CALL = "    invoke-static {p0}, Lcom/bossalien/racer01/ModMenu;->attach(Landroid/app/Activity;)V\n"
 
 
+def patch_notification_client(pkg: Path) -> None:
+    """Shorten the synchronous 500 ms IPC waits in the notification client.
+
+    Dialog/cutscene screen changes cause the game to synchronously add/remove
+    local notifications from Unity's main thread. Each call blocks up to 500 ms
+    waiting for CSRNotificationService; on a cold service that is 2.5-5 s of
+    frozen UI before a narrative scene appears. The Intent is still delivered
+    asynchronously and a timeout already falls back to 0, so cap the wait at
+    50 ms instead. This preserves the service response when it is ready quickly
+    while bounding the worst-case stall.
+    """
+    client = pkg / "l.smali"
+    if not client.is_file():
+        raise SystemExit(f"missing notification client: {client}")
+    text = client.read_text()
+    if "what.ordinal() = " not in text:
+        raise SystemExit(f"unexpected notification client layout: {client}")
+    # Match only the three wait-loop / FutureTask.get timeout constants used by
+    # CSRNotificationServiceClient (methods b, c, and f).
+    import re
+    pattern = re.compile(r"(const-wide/16\s+v\d+,\s*)0x1f4\b")
+    new_text, count = pattern.subn(r"\g<1>0x32", text)
+    if count != 3:
+        raise SystemExit(
+            f"expected 3 notification client timeout constants in {client}, found {count}"
+        )
+    client.write_text(new_text)
+    print(f"patched notification client timeouts (500 ms -> 50 ms): {client}")
+
+
 def main() -> None:
     if not MODMENU_SMALI.is_file():
         raise SystemExit(f"missing {MODMENU_SMALI}")
@@ -25,6 +55,8 @@ def main() -> None:
     dst = pkg / "ModMenu.smali"
     dst.write_text(MODMENU_SMALI.read_text())
     print(f"installed {dst}")
+
+    patch_notification_client(pkg)
 
     act = pkg / "CSRPlayerActivity.smali"
     if not act.is_file():

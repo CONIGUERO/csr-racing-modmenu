@@ -122,6 +122,34 @@ more issues were fixed:
   not opened over a crew/narrative cutscene screen.
 - added final-screen and XP database log lines for diagnostics.
 
+### v14 fixes (faster narrative dialogue/cutscene transitions)
+
+Instant Progress on a narrative/dialogue event froze for several seconds before
+the scene appeared. `noprogress3.log` showed `PostRaceSetupForNarrativeScene`
+blocking the Unity main thread while `CSRNotificationServiceClient` (`l.smali`)
+synchronously removed and added local notifications. Each Java IPC call waited
+up to 500 ms (`0x1f4`) for `CSRNotificationService` in
+`FutureTask.get(500 ms)`; when the service was cold, repeated calls timed out
+one after another (five 500 ms stalls = 2.5 s in the log, more on other
+devices), freezing the whole game before the cutscene screen appeared.
+
+v14 patches the three wait constants in `l.smali` (methods `b`, `c`, and `f`)
+from 500 ms to 50 ms (`0x32`):
+
+- the service `Intent` is still started/delivered asynchronously;
+- a timeout already returned 0 / `""`, so this only bounds the worst-case
+  main-thread stall and preserves the response when the service answers quickly;
+- expected dialogue transition stall drops from 2.5-5 s to roughly 0.25-0.5 s
+  (or less once the notification service is warm).
+
+### v14 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v14.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `9db9be94a58489ee2a26df4ca973d24b30561dcc9055ba7fc50a0ab1993b2649`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v13 fixes (unlimited-fuel startup hang)
 
 With Unlimited Fuel already persisted on, startup hung on the CSR logo after the
