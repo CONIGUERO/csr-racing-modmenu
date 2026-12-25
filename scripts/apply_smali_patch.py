@@ -10,6 +10,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 MODMENU_SMALI = ROOT / "modmenu" / "ModMenu.smali"
+MODMENU_LISTENER_SMALI = ROOT / "modmenu" / "ModMenu$LangListener.smali"
 TARGET_DIR = Path("com/bossalien/racer01")
 ATTACH_CALL = "    invoke-static {p0}, Lcom/bossalien/racer01/ModMenu;->attach(Landroid/app/Activity;)V\n"
 
@@ -44,9 +45,53 @@ def patch_notification_client(pkg: Path) -> None:
     print(f"patched notification client timeouts (500 ms -> 50 ms): {client}")
 
 
+def patch_language_override(pkg: Path) -> None:
+    """Make CSRPlayerActivity.getLanguages(int) honor the mod language override.
+
+    The game asks the Java activity for the system locale via
+    getLanguages(1); AndroidPlatform/Unity then passes that string into
+    LocalisationManager.LanguageCodeToISO6391. Return the user-selected mod
+    locale (if any) instead of Locale.getDefault(), allowing the app language
+    to differ from the phone language.
+    """
+    act = pkg / "CSRPlayerActivity.smali"
+    if not act.is_file():
+        raise SystemExit(f"missing CSRPlayerActivity: {act}")
+    text = act.read_text()
+    if "ModMenu;->getLanguageOverride" in text:
+        print(f"CSRPlayerActivity language override already patched: {act}")
+        return
+    needle = (
+        "    :cond_6\n"
+        "    invoke-static {}, Ljava/util/Locale;->getDefault()Ljava/util/Locale;\n"
+    )
+    replacement = (
+        "    :cond_6\n"
+        "    invoke-static {p0}, Lcom/bossalien/racer01/ModMenu;->getLanguageOverride(Landroid/content/Context;)Ljava/lang/String;\n"
+        "\n"
+        "    move-result-object p1\n"
+        "\n"
+        "    if-eqz p1, :no_language_override\n"
+        "\n"
+        "    return-object p1\n"
+        "\n"
+        "    :no_language_override\n"
+        "    invoke-static {}, Ljava/util/Locale;->getDefault()Ljava/util/Locale;\n"
+    )
+    count = text.count(needle)
+    if count != 1:
+        raise SystemExit(
+            f"expected getLanguages Locale.getDefault anchor once in {act}, found {count}"
+        )
+    act.write_text(text.replace(needle, replacement))
+    print(f"patched getLanguages system-locale override: {act}")
+
+
 def main() -> None:
     if not MODMENU_SMALI.is_file():
         raise SystemExit(f"missing {MODMENU_SMALI}")
+    if not MODMENU_LISTENER_SMALI.is_file():
+        raise SystemExit(f"missing {MODMENU_LISTENER_SMALI}")
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("build/work/smali")
     pkg = root / TARGET_DIR
     if not pkg.is_dir():
@@ -56,7 +101,12 @@ def main() -> None:
     dst.write_text(MODMENU_SMALI.read_text())
     print(f"installed {dst}")
 
+    listener_dst = pkg / "ModMenu$LangListener.smali"
+    listener_dst.write_text(MODMENU_LISTENER_SMALI.read_text())
+    print(f"installed {listener_dst}")
+
     patch_notification_client(pkg)
+    patch_language_override(pkg)
 
     act = pkg / "CSRPlayerActivity.smali"
     if not act.is_file():

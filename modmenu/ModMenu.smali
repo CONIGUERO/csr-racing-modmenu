@@ -26,6 +26,14 @@
 
 .field private static UPG_ICON_NAMES:[Ljava/lang/String;
 
+.field private static LANGUAGE_CODES:[Ljava/lang/String;
+
+.field private static LANGUAGE_LABELS:[Ljava/lang/String;
+
+.field private static sLanguageCode:Ljava/lang/String;
+
+.field private static sLanguageLoaded:Z
+
 .field private static sAttached:Z
 
 .field private static sNativeLoaded:Z
@@ -48,16 +56,13 @@
 
 .field private cbs:[Landroid/widget/CheckBox;
 
-.field private btnAllOn:Landroid/widget/Button;
-
-.field private btnAllOff:Landroid/widget/Button;
-
 .field private btnClose:Landroid/widget/Button;
 
 .field private btnCloseX:Landroid/widget/TextView;
 
 .field private btnResources:Landroid/widget/Button;
 .field private btnInstantProgress:Landroid/widget/Button;
+.field private btnLanguage:Landroid/widget/Button;
 
 .field private panelVisible:Z
 
@@ -204,7 +209,109 @@
     aput-object v3, v1, v2
     sput-object v1, Lcom/bossalien/racer01/ModMenu;->UPG_ICON_NAMES:[Ljava/lang/String;
 
+    const/16 v0, 0xb
+    new-array v1, v0, [Ljava/lang/String;
+
+    const/4 v2, 0x0
+    const-string v3, ""
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x1
+    const-string v3, "en_US"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x2
+    const-string v3, "de_DE"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x3
+    const-string v3, "es_ES"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x4
+    const-string v3, "fr_FR"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x5
+    const-string v3, "it_IT"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x6
+    const-string v3, "ja_JP"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x7
+    const-string v3, "ko_KR"
+    aput-object v3, v1, v2
+
+    const/16 v2, 0x8
+    const-string v3, "pt_BR"
+    aput-object v3, v1, v2
+
+    const/16 v2, 0x9
+    const-string v3, "ru_RU"
+    aput-object v3, v1, v2
+
+    const/16 v2, 0xa
+    const-string v3, "zh_CN"
+    aput-object v3, v1, v2
+
+    sput-object v1, Lcom/bossalien/racer01/ModMenu;->LANGUAGE_CODES:[Ljava/lang/String;
+
+    const/16 v0, 0xb
+    new-array v1, v0, [Ljava/lang/String;
+
+    const/4 v2, 0x0
+    const-string v3, "System default"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x1
+    const-string v3, "English"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x2
+    const-string v3, "German"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x3
+    const-string v3, "Spanish"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x4
+    const-string v3, "French"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x5
+    const-string v3, "Italian"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x6
+    const-string v3, "Japanese"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x7
+    const-string v3, "Korean"
+    aput-object v3, v1, v2
+
+    const/16 v2, 0x8
+    const-string v3, "Portuguese (Brazil)"
+    aput-object v3, v1, v2
+
+    const/16 v2, 0x9
+    const-string v3, "Russian"
+    aput-object v3, v1, v2
+
+    const/16 v2, 0xa
+    const-string v3, "Chinese"
+    aput-object v3, v1, v2
+
+    sput-object v1, Lcom/bossalien/racer01/ModMenu;->LANGUAGE_LABELS:[Ljava/lang/String;
+
+    const-string v0, ""
+    sput-object v0, Lcom/bossalien/racer01/ModMenu;->sLanguageCode:Ljava/lang/String;
+
     const/4 v0, 0x0
+    sput-boolean v0, Lcom/bossalien/racer01/ModMenu;->sLanguageLoaded:Z
     sput-boolean v0, Lcom/bossalien/racer01/ModMenu;->sAttached:Z
     sput-boolean v0, Lcom/bossalien/racer01/ModMenu;->sNativeLoaded:Z
 
@@ -795,6 +902,215 @@
 
 
 # small UI helpers
+.method public static getLanguageOverride(Landroid/content/Context;)Ljava/lang/String;
+    .locals 7
+
+    sget-boolean v0, Lcom/bossalien/racer01/ModMenu;->sLanguageLoaded:Z
+
+    if-nez v0, :loaded
+
+    const/4 v0, 0x1
+    sput-boolean v0, Lcom/bossalien/racer01/ModMenu;->sLanguageLoaded:Z
+
+    const-string v0, ""
+    sput-object v0, Lcom/bossalien/racer01/ModMenu;->sLanguageCode:Ljava/lang/String;
+
+    :try_start_0
+    if-eqz p0, :loaded
+
+    invoke-virtual {p0}, Landroid/content/Context;->getFilesDir()Ljava/io/File;
+    move-result-object v0
+
+    if-eqz v0, :loaded
+
+    new-instance v1, Ljava/io/File;
+    const-string v2, "modmenu.cfg"
+    invoke-direct {v1, v0, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v1}, Ljava/io/File;->exists()Z
+    move-result v0
+
+    if-eqz v0, :loaded
+
+    new-instance v0, Ljava/io/BufferedReader;
+    new-instance v2, Ljava/io/FileReader;
+    invoke-direct {v2, v1}, Ljava/io/FileReader;-><init>(Ljava/io/File;)V
+    invoke-direct {v0, v2}, Ljava/io/BufferedReader;-><init>(Ljava/io/Reader;)V
+
+    :lang_loop
+    invoke-virtual {v0}, Ljava/io/BufferedReader;->readLine()Ljava/lang/String;
+    move-result-object v2
+
+    if-eqz v2, :lang_close
+
+    const-string v3, "language="
+    invoke-virtual {v2, v3}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+    move-result v3
+
+    if-eqz v3, :lang_next
+
+    const/16 v3, 0x9
+    invoke-virtual {v2, v3}, Ljava/lang/String;->substring(I)Ljava/lang/String;
+    move-result-object v2
+
+    invoke-virtual {v2}, Ljava/lang/String;->trim()Ljava/lang/String;
+    move-result-object v2
+
+    sput-object v2, Lcom/bossalien/racer01/ModMenu;->sLanguageCode:Ljava/lang/String;
+    goto :lang_close
+
+    :lang_next
+    goto :lang_loop
+
+    :lang_close
+    invoke-virtual {v0}, Ljava/io/BufferedReader;->close()V
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    goto :loaded
+
+    :catch_0
+    move-exception v0
+
+    :loaded
+    sget-object v0, Lcom/bossalien/racer01/ModMenu;->sLanguageCode:Ljava/lang/String;
+
+    if-eqz v0, :empty
+
+    invoke-virtual {v0}, Ljava/lang/String;->length()I
+    move-result v1
+
+    if-lez v1, :empty
+
+    return-object v0
+
+    :empty
+    const/4 v0, 0x0
+
+    return-object v0
+.end method
+
+
+.method private static getLanguageIndex()I
+    .locals 4
+
+    sget-object v0, Lcom/bossalien/racer01/ModMenu;->LANGUAGE_CODES:[Ljava/lang/String;
+    sget-object v1, Lcom/bossalien/racer01/ModMenu;->sLanguageCode:Ljava/lang/String;
+
+    if-eqz v1, :zero
+
+    const/4 v2, 0x0
+
+    :loop
+    array-length v3, v0
+    if-ge v2, v3, :zero
+
+    aget-object v3, v0, v2
+    invoke-virtual {v1, v3}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v3
+
+    if-eqz v3, :next
+
+    return v2
+
+    :next
+    add-int/lit8 v2, v2, 0x1
+    goto :loop
+
+    :zero
+    const/4 v2, 0x0
+    return v2
+.end method
+
+
+.method public static setLanguageByIndex(I)V
+    .locals 5
+
+    sget-object v0, Lcom/bossalien/racer01/ModMenu;->LANGUAGE_CODES:[Ljava/lang/String;
+
+    if-ltz p0, :bad
+
+    array-length v1, v0
+    if-ge p0, v1, :bad
+
+    aget-object v2, v0, p0
+    sput-object v2, Lcom/bossalien/racer01/ModMenu;->sLanguageCode:Ljava/lang/String;
+
+    const/4 v2, 0x1
+    sput-boolean v2, Lcom/bossalien/racer01/ModMenu;->sLanguageLoaded:Z
+
+    sget-object v2, Lcom/bossalien/racer01/ModMenu;->sInstance:Lcom/bossalien/racer01/ModMenu;
+    if-eqz v2, :no_save
+
+    invoke-direct {v2}, Lcom/bossalien/racer01/ModMenu;->saveConfig()V
+
+    :no_save
+    sget-object v2, Lcom/bossalien/racer01/ModMenu;->sActivity:Landroid/app/Activity;
+    if-eqz v2, :done
+
+    sget-object v3, Lcom/bossalien/racer01/ModMenu;->LANGUAGE_LABELS:[Ljava/lang/String;
+    aget-object v3, v3, p0
+
+    new-instance v4, Ljava/lang/StringBuilder;
+    invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v1, "Language: "
+    invoke-virtual {v4, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v4, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v1, "\nRestart the app to apply."
+    invoke-virtual {v4, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v4}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v3
+
+    const/4 v4, 0x1
+    invoke-static {v2, v3, v4}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
+    move-result-object v2
+    invoke-virtual {v2}, Landroid/widget/Toast;->show()V
+
+    :done
+    return-void
+
+    :bad
+    return-void
+.end method
+
+
+.method private showLanguageDialog()V
+    .locals 5
+
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    if-eqz v0, :ret
+
+    invoke-static {v0}, Lcom/bossalien/racer01/ModMenu;->getLanguageOverride(Landroid/content/Context;)Ljava/lang/String;
+
+    new-instance v1, Landroid/app/AlertDialog$Builder;
+    invoke-direct {v1, v0}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
+
+    const-string v2, "SET LANGUAGE"
+    invoke-virtual {v1, v2}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+
+    sget-object v2, Lcom/bossalien/racer01/ModMenu;->LANGUAGE_LABELS:[Ljava/lang/String;
+
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->getLanguageIndex()I
+    move-result v3
+
+    new-instance v4, Lcom/bossalien/racer01/ModMenu$LangListener;
+    invoke-direct {v4}, Lcom/bossalien/racer01/ModMenu$LangListener;-><init>()V
+
+    invoke-virtual {v1, v2, v3, v4}, Landroid/app/AlertDialog$Builder;->setSingleChoiceItems([Ljava/lang/CharSequence;ILandroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+
+    const-string v2, "CLOSE"
+    const/4 v3, 0
+    invoke-virtual {v1, v2, v3}, Landroid/app/AlertDialog$Builder;->setNegativeButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+
+    invoke-virtual {v1}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
+    return-void
+
+    :ret
+    return-void
+.end method
+
+
 .method private dp(I)I
     .locals 2
 
@@ -2043,7 +2359,15 @@
     invoke-virtual {v12, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
     invoke-direct {p0, v0, v12}, Lcom/bossalien/racer01/ModMenu;->addFullWidthView(Landroid/view/ViewGroup;Landroid/view/View;)V
 
-    # Footer actions
+    # Language selection action
+    const-string v5, "SET LANGUAGE"
+    invoke-direct {p0, v5}, Lcom/bossalien/racer01/ModMenu;->makeButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v12
+    iput-object v12, p0, Lcom/bossalien/racer01/ModMenu;->btnLanguage:Landroid/widget/Button;
+    invoke-virtual {v12, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+    invoke-direct {p0, v0, v12}, Lcom/bossalien/racer01/ModMenu;->addFullWidthView(Landroid/view/ViewGroup;Landroid/view/View;)V
+
+    # Footer actions (Resources is the only bottom action; all on/off removed)
     new-instance v4, Landroid/widget/LinearLayout;
     iget-object v5, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
     invoke-direct {v4, v5}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
@@ -2052,22 +2376,7 @@
     const/16 v5, 0x10
     invoke-virtual {v4, v5}, Landroid/widget/LinearLayout;->setGravity(I)V
 
-    const-string v5, "ALL ON"
-    invoke-direct {p0, v5}, Lcom/bossalien/racer01/ModMenu;->makeButton(Ljava/lang/String;)Landroid/widget/Button;
-    move-result-object v12
-    iput-object v12, p0, Lcom/bossalien/racer01/ModMenu;->btnAllOn:Landroid/widget/Button;
-    invoke-virtual {v12, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
-    invoke-direct {p0, v12}, Lcom/bossalien/racer01/ModMenu;->stylePrimaryButton(Landroid/widget/Button;)V
     const/high16 v13, 0x3f800000
-    invoke-direct {p0, v4, v12, v13}, Lcom/bossalien/racer01/ModMenu;->addWeightedView(Landroid/view/ViewGroup;Landroid/view/View;F)V
-
-    const-string v5, "ALL OFF"
-    invoke-direct {p0, v5}, Lcom/bossalien/racer01/ModMenu;->makeButton(Ljava/lang/String;)Landroid/widget/Button;
-    move-result-object v12
-    iput-object v12, p0, Lcom/bossalien/racer01/ModMenu;->btnAllOff:Landroid/widget/Button;
-    invoke-virtual {v12, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
-    invoke-direct {p0, v4, v12, v13}, Lcom/bossalien/racer01/ModMenu;->addWeightedView(Landroid/view/ViewGroup;Landroid/view/View;F)V
-
     const-string v5, "RESOURCES"
     invoke-direct {p0, v5}, Lcom/bossalien/racer01/ModMenu;->makeButton(Ljava/lang/String;)Landroid/widget/Button;
     move-result-object v12
@@ -2541,6 +2850,8 @@
     iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
     if-eqz v0, :ret
 
+    invoke-static {v0}, Lcom/bossalien/racer01/ModMenu;->getLanguageOverride(Landroid/content/Context;)Ljava/lang/String;
+
     invoke-virtual {v0}, Landroid/app/Activity;->getResources()Landroid/content/res/Resources;
     move-result-object v1
     invoke-virtual {v1}, Landroid/content/res/Resources;->getDisplayMetrics()Landroid/util/DisplayMetrics;
@@ -2747,6 +3058,18 @@
     const-string v7, "\n"
     invoke-virtual {v2, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
+    const-string v7, "language="
+    invoke-virtual {v2, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    sget-object v7, Lcom/bossalien/racer01/ModMenu;->sLanguageCode:Ljava/lang/String;
+    if-eqz v7, :lang_done
+
+    invoke-virtual {v2, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    :lang_done
+    const-string v7, "\n"
+    invoke-virtual {v2, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
     invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
     move-result-object v2
 
@@ -2903,43 +3226,6 @@
     invoke-virtual {v0, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
 
     :ret
-    return-void
-.end method
-
-
-.method private setAll(Z)V
-    .locals 5
-
-    const/4 v0, 0x0
-
-    :loop
-    const/4 v1, 0x4
-    if-ge v0, v1, :done
-
-    iget-object v1, p0, Lcom/bossalien/racer01/ModMenu;->cbs:[Landroid/widget/CheckBox;
-    aget-object v2, v1, v0
-
-    invoke-virtual {v2, p1}, Landroid/widget/CompoundButton;->setChecked(Z)V
-
-    if-eqz p1, :zero
-
-    const/4 v3, 0x1
-    goto :got_val
-
-    :zero
-    const/4 v3, 0x0
-
-    :got_val
-    sget-object v4, Lcom/bossalien/racer01/ModMenu;->IDS:[I
-    aget v4, v4, v0
-    invoke-static {v4, v3}, Lcom/bossalien/racer01/ModMenu;->callNativeSetFlag(II)V
-
-    add-int/lit8 v0, v0, 0x1
-    goto :loop
-
-    :done
-    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->saveConfig()V
-    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->updateStatus()V
     return-void
 .end method
 
@@ -3850,22 +4136,6 @@
     return-void
 
     :not_float
-    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->btnAllOn:Landroid/widget/Button;
-    if-ne p1, v0, :not_all_on
-
-    const/4 v0, 0x1
-    invoke-direct {p0, v0}, Lcom/bossalien/racer01/ModMenu;->setAll(Z)V
-    return-void
-
-    :not_all_on
-    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->btnAllOff:Landroid/widget/Button;
-    if-ne p1, v0, :not_all_off
-
-    const/4 v0, 0x0
-    invoke-direct {p0, v0}, Lcom/bossalien/racer01/ModMenu;->setAll(Z)V
-    return-void
-
-    :not_all_off
     iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->btnClose:Landroid/widget/Button;
     if-ne p1, v0, :not_close
 
@@ -3896,6 +4166,13 @@
     return-void
 
     :not_instant_progress
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->btnLanguage:Landroid/widget/Button;
+    if-ne p1, v0, :not_language
+
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->showLanguageDialog()V
+    return-void
+
+    :not_language
     iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->btnResCars:Landroid/widget/Button;
     if-ne p1, v0, :not_res_cars
 

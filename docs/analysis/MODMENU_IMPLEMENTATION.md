@@ -122,6 +122,44 @@ more issues were fixed:
   not opened over a crew/narrative cutscene screen.
 - added final-screen and XP database log lines for diagnostics.
 
+### v19 fixes (menu cleanup + per-app language override)
+
+Main panel changes:
+
+- removed the **ALL ON** and **ALL OFF** footer buttons and their `setAll`
+  handler; the bottom footer now contains only the **RESOURCES** button;
+- added a **SET LANGUAGE** action below **INSTANT PROGRESS**. It opens a
+  single-choice dialog with `System default`, `English`, `German`, `Spanish`,
+  `French`, `Italian`, `Japanese`, `Korean`, `Portuguese (Brazil)`, `Russian`,
+  and `Chinese` (`ModMenu$LangListener.smali` handles selection and dismissal).
+
+Language implementation:
+
+- selected locale is persisted in `modmenu.cfg` as `language=<locale>` (empty
+  means system default); `saveConfig()` preserves it alongside the flag mask,
+  and `ModMenu.getLanguageOverride(Context)` lazily reads it before/without the
+  mod UI being created;
+- `scripts/apply_smali_patch.py` now patches
+  `CSRPlayerActivity.getLanguages(I)` (the Java system-locale query used by
+  `AndroidPlatform.GetCurrentLocale` → `LocalisationManager.GetSystemLanguage`)
+  to return the saved override instead of `Locale.getDefault().toString()`, and
+  copies `ModMenu$LangListener.smali` into the APK;
+- supported locale values mirror Android `Locale.toString()` forms:
+  `en_US`, `de_DE`, `es_ES`, `fr_FR`, `it_IT`, `ja_JP`, `ko_KR`, `pt_BR`,
+  `ru_RU`, `zh_CN`. The game maps these to its localisation asset codes
+  `EN/DE/ES/FR/IT/JA/KO/PT-BR/RU/ZH`;
+- selecting a language shows a confirmation toast and takes effect after
+  restarting the app (Unity loads localisation at startup), without changing
+  the phone's system language.
+
+### v19 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v19.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `2fb5de8b2ca5375692d2efc9e95e2d9abc4ebba3242d86f34a3443c633c40f25`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v18 fixes (relay event Instant Progress no longer opens broken relay results screen)
 
 `relayfail.log` showed Instant Progress on the 9th Shakedown relay event
