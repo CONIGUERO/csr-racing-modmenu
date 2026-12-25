@@ -2405,6 +2405,143 @@
 .end method
 
 
+.method private positionPanelsBelowButton()V
+    .locals 8
+
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->floatingButton:Landroid/widget/Button;
+    if-nez v0, :ret
+
+    iget-object v1, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    if-nez v1, :ret
+
+    invoke-virtual {v1}, Landroid/app/Activity;->getResources()Landroid/content/res/Resources;
+    move-result-object v1
+    invoke-virtual {v1}, Landroid/content/res/Resources;->getDisplayMetrics()Landroid/util/DisplayMetrics;
+    move-result-object v1
+    iget v2, v1, Landroid/util/DisplayMetrics;->widthPixels:I
+    iget v3, v1, Landroid/util/DisplayMetrics;->heightPixels:I
+
+    invoke-virtual {v0}, Landroid/view/View;->getX()F
+    move-result v4
+    invoke-static {v4}, Ljava/lang/Math;->round(F)I
+    move-result v4
+
+    invoke-virtual {v0}, Landroid/view/View;->getY()F
+    move-result v5
+    invoke-static {v5}, Ljava/lang/Math;->round(F)I
+    move-result v5
+
+    invoke-virtual {v0}, Landroid/view/View;->getHeight()I
+    move-result v6
+    if-lez v6, :button_height_ok
+    const/16 v7, 0x32
+    invoke-direct {p0, v7}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v6
+
+    :button_height_ok
+    # Menu top sits just below the floating MOD button.
+    const/4 v7, 0x4
+    invoke-direct {p0, v7}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v7
+    add-int/2addr v5, v6
+    add-int/2addr v5, v7
+
+    iget-object v1, p0, Lcom/bossalien/racer01/ModMenu;->panel:Landroid/widget/LinearLayout;
+    if-nez v1, :main_done
+    invoke-direct {p0, v1, v4, v5}, Lcom/bossalien/racer01/ModMenu;->positionPanelView(Landroid/view/View;II)V
+
+    :main_done
+    iget-object v1, p0, Lcom/bossalien/racer01/ModMenu;->resourcePanel:Landroid/widget/LinearLayout;
+    if-nez v1, :ret
+    invoke-direct {p0, v1, v4, v5}, Lcom/bossalien/racer01/ModMenu;->positionPanelView(Landroid/view/View;II)V
+
+    :ret
+    return-void
+.end method
+
+
+.method private positionPanelView(Landroid/view/View;II)V
+    .locals 7
+
+    if-nez p1, :ret
+
+    iget-object v3, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    if-nez v3, :ret
+    invoke-virtual {v3}, Landroid/app/Activity;->getResources()Landroid/content/res/Resources;
+    move-result-object v3
+    invoke-virtual {v3}, Landroid/content/res/Resources;->getDisplayMetrics()Landroid/util/DisplayMetrics;
+    move-result-object v3
+    iget v5, v3, Landroid/util/DisplayMetrics;->widthPixels:I
+    iget v6, v3, Landroid/util/DisplayMetrics;->heightPixels:I
+
+    invoke-virtual {p1}, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup$LayoutParams;
+    move-result-object v0
+    if-nez v0, :ret
+    check-cast v0, Landroid/view/ViewGroup$MarginLayoutParams;
+
+    iget v1, v0, Landroid/view/ViewGroup$LayoutParams;->width:I
+    if-lez v1, :width_ok
+    invoke-virtual {p1}, Landroid/view/View;->getWidth()I
+    move-result v1
+    if-lez v1, :width_ok
+    const/16 v2, 0x12c
+    invoke-direct {p0, v2}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+
+    :width_ok
+    invoke-virtual {p1}, Landroid/view/View;->getHeight()I
+    move-result v2
+    if-lez v2, :height_ok
+    invoke-virtual {p1}, Landroid/view/View;->getMeasuredHeight()I
+    move-result v2
+
+    :height_ok
+    if-lez v2, :height_ready
+    const/high16 v3, 0x40000000
+    invoke-static {v1, v3}, Landroid/view/View$MeasureSpec;->makeMeasureSpec(II)I
+    move-result v3
+    const/4 v4, 0
+    invoke-virtual {p1, v3, v4}, Landroid/view/View;->measure(II)V
+    invoke-virtual {p1}, Landroid/view/View;->getMeasuredHeight()I
+    move-result v2
+
+    :height_ready
+    # Keep the panel on-screen while keeping it anchored to the button.
+    sub-int v3, v5, v1
+    if-gez v3, :max_x_ok
+    const/4 v3, 0
+
+    :max_x_ok
+    if-gez p2, :x_nonnegative
+    const/4 p2, 0
+
+    :x_nonnegative
+    if-le p2, v3, :x_ok
+    move p2, v3
+
+    :x_ok
+    sub-int v4, v6, v2
+    if-gez v4, :max_y_ok
+    const/4 v4, 0
+
+    :max_y_ok
+    if-gez p3, :y_nonnegative
+    const/4 p3, 0
+
+    :y_nonnegative
+    if-le p3, v4, :y_ok
+    move p3, v4
+
+    :y_ok
+    iput p2, v0, Landroid/view/ViewGroup$MarginLayoutParams;->leftMargin:I
+    iput p3, v0, Landroid/view/ViewGroup$MarginLayoutParams;->topMargin:I
+    invoke-virtual {p1, v0}, Landroid/view/View;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
+
+    :ret
+    return-void
+.end method
+
+
 .method private buildUi()V
     .locals 12
 
@@ -2870,6 +3007,7 @@
 
     const/4 v2, 0x1
     iput-boolean v2, p0, Lcom/bossalien/racer01/ModMenu;->panelVisible:Z
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->positionPanelsBelowButton()V
 
     if-eqz v1, :show_done
 
@@ -2950,6 +3088,7 @@
 
     const/4 v2, 0x1
     iput-boolean v2, p0, Lcom/bossalien/racer01/ModMenu;->resourceVisible:Z
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->positionPanelsBelowButton()V
 
     const/4 v2, 0x0
     iput v2, p0, Lcom/bossalien/racer01/ModMenu;->carPage:I
@@ -2983,6 +3122,7 @@
 
     const/4 v2, 0x1
     iput-boolean v2, p0, Lcom/bossalien/racer01/ModMenu;->panelVisible:Z
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->positionPanelsBelowButton()V
 
     invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->updateStatus()V
 
@@ -4159,6 +4299,7 @@
     :skip_clamp
     invoke-virtual {p1, v3}, Landroid/view/View;->setX(F)V
     invoke-virtual {p1, v4}, Landroid/view/View;->setY(F)V
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->positionPanelsBelowButton()V
 
     const/4 v0, 0x1
     return v0

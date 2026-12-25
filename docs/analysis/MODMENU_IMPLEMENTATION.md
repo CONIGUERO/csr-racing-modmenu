@@ -122,6 +122,29 @@ more issues were fixed:
   not opened over a crew/narrative cutscene screen.
 - added final-screen and XP database log lines for diagnostics.
 
+### v15 fixes (menu pinned directly below the MOD button)
+
+The floating **MOD** button was draggable, but the main panel and Resource
+Manager panel remained at a fixed top-left position. `ModMenu.smali` now:
+
+- adds `positionPanelsBelowButton()` / `positionPanelView(View,int,int)`;
+- anchors both panels' left edge to the floating button's current X and places
+  their top just below the button's measured bottom (`buttonY + buttonHeight +
+  4dp`);
+- clamps the panel to the display bounds using its real/resource-panel width
+  and measured height so it stays usable near screen edges;
+- repositions the panels on every drag move and whenever the main or Resource
+  Manager panel is shown, so the menu follows the MOD button wherever it is
+  moved.
+
+### v15 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v15.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `9a61939d4e889139c39dda5fcbd36c36565dbfaeb0ef1804cb1f23dedf9751de`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v14 fixes (faster narrative dialogue/cutscene transitions)
 
 Instant Progress on a narrative/dialogue event froze for several seconds before
