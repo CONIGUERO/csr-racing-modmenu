@@ -122,6 +122,42 @@ more issues were fixed:
   not opened over a crew/narrative cutscene screen.
 - added final-screen and XP database log lines for diagnostics.
 
+### v13 fixes (unlimited-fuel startup hang)
+
+With Unlimited Fuel already persisted on, startup hung on the CSR logo after the
+publisher logos. `fuelhang.log` showed repeated managed exceptions:
+
+- `NullReferenceException at IAPDatabase.UpgradedGasTankSize`
+- called from `FuelNavBarUI.Awake` and `MetricsCalculate.CurrentFuel` during
+  `CSRInitialisation` / `CSRSystemOrderAsync`
+
+The `PlayerProfile.GetFuel` hook returned `FuelManager.CurrentMaxFuel` (`0x8286fc`)
+whenever the fuel flag was on. `CurrentMaxFuel` dereferences
+`IAPDatabase.Configuration` / `CurrenciesConfiguration` without null guards, but
+`GetFuel` is called early in startup before those configs are loaded. The
+exception aborted the initialization coroutine, leaving the logo screen.
+
+v13 replaces that call with a null-safe equivalent:
+
+- if the profile has the upgraded fuel tank (`profileData+0x548`), read
+  `GameDatabase.IAPs` (`+0x88`) -> `IAPDatabase.Configuration` (`+0x28`) ->
+  upgraded tank size (`+0x4c`) only when each pointer is non-null;
+- otherwise read `GameDatabase.Currencies` (`+0x40`) ->
+  `CurrenciesConfiguration` (`+0x28`) -> fuel config (`+0x18`) -> max fuel
+  (`+0x1c`), again guarded;
+- if the config is not loaded yet, return the vanilla `GetFuel` result so startup
+  continues normally; once config is available, GetFuel reports a full tank;
+- `SpendFuel` hook now also only short-circuits when the profile data pointer is
+  valid, otherwise it falls back to vanilla.
+
+### v13 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v13.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `4c79f1888ed6c1e6ddd3282d75a2196a102c445a719e288d91e1481d94cff401`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v12 fixes (instant map pin refresh for restriction/ladder races)
 
 Instant Progress only called `CareerModeMapScreen.AutoSelectGroupOrEvent`

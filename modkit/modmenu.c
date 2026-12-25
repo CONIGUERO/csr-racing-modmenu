@@ -1208,13 +1208,42 @@ static ModHook h_event_panel_selected, h_map_activate, h_map_deactivate, h_map_e
 static int (*volatile orig_spend_fuel)(void *, int);
 
 static int hook_spend_fuel(void *self, int amount) {
-    if (flag_on(FLAG_INFINITE_FUEL)) {
-        (void)self;
-        (void)amount;
+    if (flag_on(FLAG_INFINITE_FUEL) && self &&
+        *(void **)((char *)self + 0x18)) {
         return 1;
     }
     if (!orig_spend_fuel) return 0;
     return orig_spend_fuel(self, amount);
+}
+
+/* FuelManager.CurrentMaxFuel (0x8286fc) dereferences the IAP/currency
+ * configuration without null checks. During startup GetFuel is called before
+ * those configurations are loaded, so calling it from the hook raised a
+ * managed NullReferenceException in IAPDatabase.UpgradedGasTankSize and could
+ * abort CSRInitialisation. Replicate the same calculation only when the
+ * required config pointers are present, otherwise fall back to vanilla. */
+static int fuel_max_fuel_safe(void *profile) {
+    if (!profile) return -1;
+    void *pd = *(void **)((char *)profile + 0x18);
+    if (!pd) return -1;
+    void *gd = ((void *(*)(void *))il2_fn(0x7e9e94u))(NULL);
+    if (!gd) return -1;
+    if (*(uint8_t *)((char *)pd + 0x548)) { /* HasUpgradedFuelTank */
+        void *iap = *(void **)((char *)gd + 0x88); /* GameDatabase.IAPs */
+        if (!iap) return -1;
+        void *cfg = *(void **)((char *)iap + 0x28); /* IAPDatabase.Configuration */
+        if (!cfg) return -1;
+        int max = *(int *)((char *)cfg + 0x4c); /* UpgradedGasTankSize */
+        return max > 0 ? max : -1;
+    }
+    void *cdb = *(void **)((char *)gd + 0x40); /* GameDatabase.Currencies */
+    if (!cdb) return -1;
+    void *cur = *(void **)((char *)cdb + 0x28); /* CurrenciesConfiguration */
+    if (!cur) return -1;
+    void *fuel = *(void **)((char *)cur + 0x18); /* Fuel config */
+    if (!fuel) return -1;
+    int max = *(int *)((char *)fuel + 0x1c);
+    return max > 0 ? max : -1;
 }
 
 static int (*volatile orig_get_fuel)(void *);
@@ -1223,11 +1252,8 @@ static int hook_get_fuel(void *self) {
     if (!orig_get_fuel) return 0;
     int r = orig_get_fuel(self);
     if (flag_on(FLAG_INFINITE_FUEL) && self) {
-        void *pd = *(void **)((char *)self + 0x18);
-        if (pd) {
-            int (*current_max_fuel)(void) = (int (*)(void))(g_base + 0x8286fcu);
-            return current_max_fuel();
-        }
+        int max = fuel_max_fuel_safe(self);
+        if (max > 0) return max;
     }
     return r;
 }
