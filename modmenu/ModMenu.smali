@@ -2365,6 +2365,7 @@
     move-result-object v12
     iput-object v12, p0, Lcom/bossalien/racer01/ModMenu;->btnLanguage:Landroid/widget/Button;
     invoke-virtual {v12, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+    invoke-direct {p0, v12}, Lcom/bossalien/racer01/ModMenu;->stylePrimaryButton(Landroid/widget/Button;)V
     invoke-direct {p0, v0, v12}, Lcom/bossalien/racer01/ModMenu;->addFullWidthView(Landroid/view/ViewGroup;Landroid/view/View;)V
 
     # Footer actions (Resources is the only bottom action; all on/off removed)

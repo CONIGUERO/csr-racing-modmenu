@@ -122,6 +122,22 @@ more issues were fixed:
   not opened over a crew/narrative cutscene screen.
 - added final-screen and XP database log lines for diagnostics.
 
+### v20 fixes (normal-size SET LANGUAGE button)
+
+The default `makeButton` steel background uses the game's `bar_frame.png`
+asset; its intrinsic height forced the full-width **SET LANGUAGE** button to
+render as a tall heavy-framed bar (seen in `menulang.jpg`). v20 applies
+`stylePrimaryButton` to **SET LANGUAGE**, matching **RESOURCES** and
+**INSTANT PROGRESS** with the compact gold action-button geometry.
+
+### v20 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v20.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `4bcd62dc4907865cc8230f8bfb0d05e867e214bfbac971899aa53eb7f153ff1b`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v19 fixes (menu cleanup + per-app language override)
 
 Main panel changes:
