@@ -2825,7 +2825,14 @@
     const/4 v1, -0x1
     if-ne p1, v1, :no_event
 
-    const-string v1, "Instant Progress: unavailable here"
+    const/4 v1, -0x4
+    if-ne p1, v1, :busy
+
+    const-string v1, "Instant Progress: event data unavailable"
+    goto :set_text
+
+    :busy
+    const-string v1, "Instant Progress: finish current screen/cutscene first"
     goto :set_text
 
     :no_event

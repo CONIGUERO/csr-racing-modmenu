@@ -821,6 +821,19 @@ static int rm_apply_all_cars_upgrades_action(int level) {
 /* and run the normal post-race progression/cutscene/dialog hooks.     */
 /* ------------------------------------------------------------------ */
 static int instant_progress_action(void) {
+    /* Metadata usage cells for classes referenced only by later-game code are
+     * lazily filled by il2cpp_codegen_initialize_method. Before the first race
+     * the RaceResultsData / GameStateFacade class cells can still be NULL, so
+     * initialize the usage sets for the game's own OnAutoCompletePress and
+     * RaceRewardScreen.OnActivate methods before touching them. */
+    typedef void (*InitMethodFn)(uint32_t);
+    InitMethodFn init_method = (InitMethodFn)il2_fn(0x11951ecu);
+    init_method(4302u);   /* CareerModeMapScreen.OnAutoCompletePress usages */
+    init_method(16873u);  /* RaceRewardScreen.OnActivate usages */
+    LOGI("instant progress: usage cells rrd=%p gs=%p rei=%p",
+         il2_class_from_cell(0x186cd60u), il2_class_from_cell(0x186c478u),
+         il2_class_from_cell(0x1895f80u));
+
     /* Prefer the live ScreenManager state; this also recovers when native
      * hooks were installed after the map was already opened/selected. */
     void *map = NULL;
@@ -851,7 +864,7 @@ static int instant_progress_action(void) {
          __atomic_load_n(&g_instant_map_active, __ATOMIC_ACQUIRE));
     int map_ok = (active_id == 2) ||
                  __atomic_load_n(&g_instant_map_active, __ATOMIC_ACQUIRE);
-    if (!map || !map_ok) return -1;
+    if (!map || !map_ok) return -4;
     if (!event) return -1;
 
     void *profile = rm_get_profile();
@@ -863,18 +876,21 @@ static int instant_progress_action(void) {
      * same way the normal OnConfirmedEventStart/race-start path does. */
     ((void (*)(void *, uint64_t))il2_fn(0x8a4e08u))(NULL, 0);
     void *rei_cls = il2_class_from_cell(0x1895f80u);
-    if (!rei_cls) return -3;
+    if (!rei_cls) { LOGE("instant progress: RaceEventInfo class null"); return -3; }
     void *rei_statics = *(void **)((char *)rei_cls + 0xa0);
-    if (!rei_statics) return -3;
+    if (!rei_statics) { LOGE("instant progress: RaceEventInfo statics null"); return -3; }
     void *rei = *(void **)rei_statics;
-    if (!rei) return -3;
+    if (!rei) { LOGE("instant progress: RaceEventInfo instance null"); return -3; }
     ((void (*)(void *, void *))il2_fn(0x8a5cecu))(rei, event);
 
     /* Build synthetic win/loss RaceResultsData like the game's own
      * CareerModeMapScreen.OnAutoCompletePress does. */
     void *you = il2_new_object(0x186cd60u);
     void *them = il2_new_object(0x186cd60u);
-    if (!you || !them) return -3;
+    if (!you || !them) {
+        LOGE("instant progress: RaceResultsData alloc failed you=%p them=%p", you, them);
+        return -3;
+    }
 
     char *ev = (char *)event;
     int event_id = *(int *)(ev + 0x84);
@@ -1123,7 +1139,7 @@ static int rm_dispatch_sync(int op, int a0, int a1, int *out_result) {
 
     struct timespec ts;
     clock_gettime(CLOCK_REALTIME, &ts);
-    ts.tv_sec += 3;
+    ts.tv_sec += (op == OP_INSTANT_PROGRESS) ? 15 : 3;
     int rc = 0;
     while (c->state == 1 || c->state == 2) {
         int wr = pthread_cond_timedwait(&g_cmd_cv, &g_cmd_mu, &ts);

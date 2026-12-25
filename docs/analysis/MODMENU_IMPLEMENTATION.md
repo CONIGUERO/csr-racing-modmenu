@@ -83,6 +83,33 @@ had already activated and selected an event. v9:
 - adds diagnostic `CSRModMenu` logs for every Instant Progress stage and early
   return.
 
+### v10 fixes (first-use metadata cell initialization + cutscene timing)
+
+Logs from v9 (`noprogress2.log`, `noprogress3.log`) showed:
+
+- before the first race win, `Instant Progress` returned `-3` immediately because
+  the lazily initialized IL2CPP metadata usage cell for `RaceResultsData`
+  (class cell `0x186cd60`) was still NULL; after a race, `RaceRewardScreen`
+  initialized it and everything worked. v10 calls
+  `il2cpp_codegen_initialize_method` (`0x11951ec`) with the usage-set indices
+  used by `CareerModeMapScreen.OnAutoCompletePress` (`4302`) and
+  `RaceRewardScreen.OnActivate` (`16873`) before reading the `RaceResultsData`,
+  `GameStateFacade` and `RaceEventInfo` class cells.
+- a World Tour narrative cutscene took ~2.5 s to build, close to the old 3 s
+  command dispatch timeout. `OP_INSTANT_PROGRESS` now gets a 15 s timeout.
+- when a cutscene/other screen is active, the action now returns distinct code
+  `-4` and the panel shows “finish current screen/cutscene first” instead of the
+  generic unavailable message.
+- added stage/pointer logging for the metadata usage cells and allocation checks.
+
+### v10 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v10.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `11e445ec88d78bdb96aa1e54112d18c9630a1390660a6a879ede38ac8e0b680e`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v9 artifacts
 
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
