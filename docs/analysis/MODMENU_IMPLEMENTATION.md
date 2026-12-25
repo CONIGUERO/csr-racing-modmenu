@@ -62,6 +62,35 @@ flags 1/2/5 are ignored (`VALID_MASK = 0x59`). `modmenu/ModMenu.smali` exposes
 `nativeInstantProgress()I` and calls it from the new full-width gold
 `INSTANT PROGRESS` button (using the game's checkered-arrow `icon_win` asset).
 
+### v9 fixes (World Tour / late hook initialization)
+
+The first v8 build could fail on the World Tour Europe team map because
+`nativeInit()` runs in `Activity.onCreate` before `libil2cpp.so` is loaded, so the
+map/selection hooks were only installed after the first UI click — after the map
+had already activated and selected an event. v9:
+
+- retries native initialization in a detached thread as soon as `libil2cpp.so`
+  appears (hooks now install during startup, before the frontend map loads);
+- resolves the active `CareerModeMapScreen` directly from
+  `CSRScreenManager`/`ScreenManager` (`+0x30`) and reads the selected
+  `RaceEventData` from `map+0x90` (`EventPane`) → `+0x1f0` (`EventData`), with the
+  hooked event as fallback;
+- uses `TierXManager.get_CurrentThemeName` (`0x669a98`) as the theme ID passed to
+  `GameStateFacade.SetPinToRaced`, matching `RaceRewardScreen.OnActivate`;
+- calls `TierXManager.RefreshThemeMap` (`0x66a9f8`) for World Tour/scheduled-pin
+  events so `CheckAndIncreaseThemeCompletionLevel`, pin repopulation and theme
+  progression update visually on the map;
+- adds diagnostic `CSRModMenu` logs for every Instant Progress stage and early
+  return.
+
+### v9 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v9.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `5acb94794949d46e1c257e537cd8e9474607672cccc7a5ec63e1ed9252f758a4`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v8 artifacts
 
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (built from base APK)

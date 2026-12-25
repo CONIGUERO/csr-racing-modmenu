@@ -40,6 +40,8 @@ static volatile int g_instant_map_active = 0;
 static volatile int g_initialized = 0;
 static volatile int g_dispatch_ready = 0;
 static uintptr_t g_base = 0;
+static pthread_mutex_t g_init_mu = PTHREAD_MUTEX_INITIALIZER;
+static volatile int g_init_wait_started = 0;
 
 static inline int flag_on(int id) {
     return __atomic_load_n(&g_flags[id], __ATOMIC_RELAXED) != 0;
@@ -819,12 +821,38 @@ static int rm_apply_all_cars_upgrades_action(int level) {
 /* and run the normal post-race progression/cutscene/dialog hooks.     */
 /* ------------------------------------------------------------------ */
 static int instant_progress_action(void) {
-    if (!__atomic_load_n(&g_instant_map_active, __ATOMIC_ACQUIRE))
-        return -1; /* main map screen is not active */
-    void *event = (void *)__atomic_load_n(&g_instant_selected_event, __ATOMIC_ACQUIRE);
+    /* Prefer the live ScreenManager state; this also recovers when native
+     * hooks were installed after the map was already opened/selected. */
+    void *map = NULL;
+    void *event = NULL;
+    void *csm = ((void *(*)(void *, uint64_t))il2_fn(0x5b53a8u))(NULL, 0);
+    int active_id = -1;
+    void *active_screen = NULL;
+    if (csm) {
+        active_screen = *(void **)((char *)csm + 0x30);
+        active_id = ((int (*)(void *, uint64_t))il2_fn(0x70dae4u))(csm, 0);
+        if (active_id == 2 && active_screen) {
+            map = active_screen;
+            __atomic_store_n(&g_instant_map_screen, map, __ATOMIC_RELEASE);
+            __atomic_store_n(&g_instant_map_active, 1, __ATOMIC_RELEASE);
+        }
+    }
+    if (!map && __atomic_load_n(&g_instant_map_active, __ATOMIC_ACQUIRE))
+        map = __atomic_load_n(&g_instant_map_screen, __ATOMIC_ACQUIRE);
+    if (map) {
+        void *pane = *(void **)((char *)map + 0x90);
+        if (pane)
+            event = *(void **)((char *)pane + 0x1f0);
+    }
     if (!event)
-        return -1; /* no event selected */
-    void *map = __atomic_load_n(&g_instant_map_screen, __ATOMIC_ACQUIRE);
+        event = (void *)__atomic_load_n(&g_instant_selected_event, __ATOMIC_ACQUIRE);
+    LOGI("instant progress: csm=%p active_id=%d active=%p map=%p event=%p tracked_active=%d",
+         csm, active_id, active_screen, map, event,
+         __atomic_load_n(&g_instant_map_active, __ATOMIC_ACQUIRE));
+    int map_ok = (active_id == 2) ||
+                 __atomic_load_n(&g_instant_map_active, __ATOMIC_ACQUIRE);
+    if (!map || !map_ok) return -1;
+    if (!event) return -1;
 
     void *profile = rm_get_profile();
     if (!profile) return -2;
@@ -865,22 +893,29 @@ static int instant_progress_action(void) {
     /* Normal profile win processing: stats, AddEventCompleted, daily battle
      * flags, mechanic counter, etc. */
     ((void (*)(void *, void *, void *, uint64_t))il2_fn(0x6168ecu))(profile, you, them, 0);
+    LOGI("instant progress: RaceCompleted done");
 
     /* World Tour / scheduled-pin events: mark the selected pin as raced/won
      * so the theme/sequence advances (also queues deferred narrative scenes). */
+    void *txmgr = ((void *(*)(void *, uint64_t))il2_fn(0x6636e0u))(NULL, 0);
     void *pin_detail = *(void **)(ev + 0xa8);
     void *sched_pin = pin_detail ? *(void **)((char *)pin_detail + 0xa8) : NULL;
-    if (sched_pin) {
-        void *tx = ((void *(*)(void *, uint64_t))il2_fn(0x6636e0u))(NULL, 0);
-        if (tx) {
-            void *gs = il2_new_object(0x186c478u);
-            if (gs) {
-                ((void (*)(void *, uint64_t))il2_fn(0x7ebca4u))(gs, 0);
-                void *theme = ((void *(*)(void *, uint64_t))il2_fn(0x7ebd90u))(gs, 0);
-                if (theme && il2_str_len(theme) > 0) {
-                    ((void (*)(void *, void *, void *, uint64_t, uint64_t))il2_fn(0x7ec488u))
-                        (gs, theme, sched_pin, 1, 0);
-                }
+    int is_wt = ((int (*)(void *, uint64_t))il2_fn(0x8a126cu))(event, 0) & 1;
+    LOGI("instant progress: event_id=%d is_wt=%d pin_detail=%p sched_pin=%p tx=%p",
+         event_id, is_wt, pin_detail, sched_pin, txmgr);
+    if (sched_pin && txmgr) {
+        void *gs = il2_new_object(0x186c478u);
+        if (gs) {
+            ((void (*)(void *, uint64_t))il2_fn(0x7ebca4u))(gs, 0);
+            void *theme = ((void *(*)(void *, uint64_t))il2_fn(0x669a98u))(txmgr, 0);
+            if (!theme || il2_str_len(theme) <= 0)
+                theme = ((void *(*)(void *, uint64_t))il2_fn(0x7ebd90u))(gs, 0);
+            if (theme && il2_str_len(theme) > 0) {
+                ((void (*)(void *, void *, void *, uint64_t, uint64_t))il2_fn(0x7ec488u))
+                    (gs, theme, sched_pin, 1, 0);
+                LOGI("instant progress: SetPinToRaced called");
+            } else {
+                LOGE("instant progress: no theme id for scheduled pin");
             }
         }
     }
@@ -888,6 +923,7 @@ static int instant_progress_action(void) {
     /* Award the event's base cash/gold/XP reward and, for Daily Battle,
      * apply/log its streak reward via the game's DailyBattleRewardManager. */
     void *reward = *(void **)(ev + 0x18);
+    LOGI("instant progress: reward=%p", reward);
     if (reward) {
         int cash = ((int (*)(void *, uint64_t))il2_fn(0x8adf74u))(reward, 0);
         int gold = *(int *)((char *)reward + 0x10);
@@ -918,32 +954,48 @@ static int instant_progress_action(void) {
             ((void (*)(void *, int, int, int, uint64_t))il2_fn(0x6166f4u))
                 (profile, cash, gold, xp, 0);
         }
+        LOGI("instant progress: rewards cash=%d gold=%d xp=%d daily=%d",
+             cash, gold, xp, is_daily);
     }
 
     /* High-stakes / boss event bookkeeping (boss car, boost status, etc.). */
     int high = ((int (*)(void *, uint64_t))il2_fn(0x8a13b4u))(event, 0) & 1;
     if (high) {
         ((void (*)(void *, int, void *, uint64_t))il2_fn(0x674278u))(NULL, 1, event, 0);
+        LOGI("instant progress: DoRaceReward called");
     }
 
-    /* Refresh the map to the next incomplete event/group. */
+    /* Refresh map / World Tour theme progression to the next event. */
     if (map) {
-        ((void (*)(void *, uint64_t))il2_fn(0x731ff0u))(map, 0);
+        if ((is_wt || sched_pin) && txmgr) {
+            ((void (*)(void *, uint64_t))il2_fn(0x66a9f8u))(txmgr, 0);
+            LOGI("instant progress: TierXManager.RefreshThemeMap called");
+        } else {
+            ((void (*)(void *, uint64_t))il2_fn(0x731ff0u))(map, 0);
+        }
     }
 
     /* Post-race cutscenes/dialogs (crew member/leader/boss defeats, narrative
      * scenes, high-stakes finished screen, deferred world tour scenes). */
     int cutscene = 0;
     typedef uint64_t (*SetupFn)(void *, uint64_t, uint64_t);
-    if (((SetupFn)il2_fn(0x8efd08u))(NULL, 0, 0) & 1u) cutscene = 1;
-    if (pin_detail) {
-        if (((SetupFn)il2_fn(0x8eff80u))(NULL, 0, 0) & 1u) cutscene = 1;
-    }
-    if (!cutscene && sched_pin && pin_detail) {
-        void *tx2 = ((void *(*)(void *, uint64_t))il2_fn(0x6636e0u))(NULL, 0);
-        if (tx2) {
+    int screen_after_refresh = active_id;
+    void *csm2 = ((void *(*)(void *, uint64_t))il2_fn(0x5b53a8u))(NULL, 0);
+    if (csm2)
+        screen_after_refresh = ((int (*)(void *, uint64_t))il2_fn(0x70dae4u))(csm2, 0);
+    LOGI("instant progress: screen after map refresh=%d", screen_after_refresh);
+    if (screen_after_refresh == 2) {
+        if (((SetupFn)il2_fn(0x8efd08u))(NULL, 0, 0) & 1u) cutscene = 1;
+        LOGI("instant progress: crew cutscene=%d", cutscene);
+        if (pin_detail) {
+            if (((SetupFn)il2_fn(0x8eff80u))(NULL, 0, 0) & 1u) cutscene = 1;
+            LOGI("instant progress: narrative cutscene=%d", cutscene);
+        }
+        if (!cutscene && sched_pin && pin_detail && txmgr) {
             ((void (*)(void *, uint64_t))il2_fn(0x737560u))(map, 0);
         }
+    } else {
+        cutscene = 1;
     }
 
     /* Show any eligible progression popup dialogs (reward screen and map). */
@@ -1319,13 +1371,49 @@ static void install_hooks(void) {
 
 static void ensure_init(void) {
     if (__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE)) return;
+    pthread_mutex_lock(&g_init_mu);
+    if (__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE)) {
+        pthread_mutex_unlock(&g_init_mu);
+        return;
+    }
     uintptr_t base = mod_find_libil2cpp_base();
-    if (!base) return;
+    if (!base) {
+        pthread_mutex_unlock(&g_init_mu);
+        return;
+    }
     g_base = base;
     LOGI("libil2cpp base = 0x%lx", (unsigned long)base);
     install_hooks();
     apply_flag_patches();
     __atomic_store_n(&g_initialized, 1, __ATOMIC_RELEASE);
+    pthread_mutex_unlock(&g_init_mu);
+}
+
+/* nativeInit runs in Activity.onCreate, often before libil2cpp.so is loaded.
+ * Wait briefly in a detached thread so selection/map hooks are installed as
+ * soon as the library appears instead of only after the first UI click. */
+static void *init_wait_thread(void *arg) {
+    (void)arg;
+    for (int i = 0; i < 3000; i++) {
+        if (__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE)) break;
+        if (mod_find_libil2cpp_base()) {
+            ensure_init();
+            if (__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE)) break;
+        }
+        usleep(10000);
+    }
+    return NULL;
+}
+
+static void ensure_init_async(void) {
+    if (__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE)) return;
+    if (__atomic_exchange_n(&g_init_wait_started, 1, __ATOMIC_ACQ_REL)) return;
+    pthread_t th;
+    if (pthread_create(&th, NULL, init_wait_thread, NULL) != 0) {
+        __atomic_store_n(&g_init_wait_started, 0, __ATOMIC_RELEASE);
+    } else {
+        pthread_detach(th);
+    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -1342,6 +1430,7 @@ Java_com_bossalien_racer01_ModMenu_nativeInit(JNIEnv *env, jclass cls) {
     (void)env;
     (void)cls;
     ensure_init();
+    ensure_init_async();
 }
 
 JNIEXPORT void JNICALL
@@ -1506,10 +1595,18 @@ JNIEXPORT jint JNICALL
 Java_com_bossalien_racer01_ModMenu_nativeInstantProgress(JNIEnv *env, jclass cls) {
     (void)env;
     (void)cls;
-    if (rm_ready_or_init() != 0) return -10;
+    LOGI("nativeInstantProgress called");
+    if (rm_ready_or_init() != 0) {
+        LOGE("nativeInstantProgress not ready (dispatch not initialized)");
+        return -10;
+    }
     int result = 0;
     int rc = rm_dispatch_sync(OP_INSTANT_PROGRESS, 0, 0, &result);
-    if (rc != 0) return rc;
+    if (rc != 0) {
+        LOGE("nativeInstantProgress dispatch rc=%d", rc);
+        return rc;
+    }
+    LOGI("nativeInstantProgress result=%d", result);
     return result;
 }
 
