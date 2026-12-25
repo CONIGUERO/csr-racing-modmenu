@@ -122,6 +122,30 @@ more issues were fixed:
   not opened over a crew/narrative cutscene screen.
 - added final-screen and XP database log lines for diagnostics.
 
+### v17 fixes (correct smali branch polarity in panel positioning)
+
+v16 removed the panel's layout margins, so with no successful repositioning the
+menu sat at `(0,0)`. The positioning helper's smali guards were inverted:
+
+- `if-nez v0, :ret` branches when the reference is non-null, so
+  `positionPanelsBelowButton` returned immediately because `floatingButton`
+  was always present;
+- the same polarity issue affected the panel/view/activity null checks, the
+  width/height fallback checks (`if-lez` where `if-gtz` was intended), and the
+  visible-height check.
+
+v17 corrects every branch (`if-eqz` for null early-return, `if-gtz`/`if-lez`
+for positive/zero comparisons), so the helper actually runs, follows the
+button during drag, and positions either panel just below it.
+
+### v17 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v17.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `d3724f35445ad4dea60d88ccdec97efcb328811894fa01238f091cb44925ac4c`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v16 fixes (panel follows MOD button reliably)
 
 v15 moved the button but the panel stayed at its original top-left position.

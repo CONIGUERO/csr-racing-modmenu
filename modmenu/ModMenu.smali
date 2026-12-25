@@ -2409,7 +2409,7 @@
     .locals 8
 
     iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->floatingButton:Landroid/widget/Button;
-    if-nez v0, :ret
+    if-eqz v0, :ret
 
     invoke-virtual {v0}, Landroid/view/View;->getX()F
     move-result v4
@@ -2421,7 +2421,7 @@
 
     invoke-virtual {v0}, Landroid/view/View;->getHeight()I
     move-result v6
-    if-lez v6, :button_height_ok
+    if-gtz v6, :button_height_ok
     const/16 v7, 0x32
     invoke-direct {p0, v7}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v6
@@ -2435,12 +2435,12 @@
     add-int/2addr v5, v7
 
     iget-object v1, p0, Lcom/bossalien/racer01/ModMenu;->panel:Landroid/widget/LinearLayout;
-    if-nez v1, :main_done
+    if-eqz v1, :main_done
     invoke-direct {p0, v1, v4, v5}, Lcom/bossalien/racer01/ModMenu;->positionPanelView(Landroid/view/View;II)V
 
     :main_done
     iget-object v1, p0, Lcom/bossalien/racer01/ModMenu;->resourcePanel:Landroid/widget/LinearLayout;
-    if-nez v1, :ret
+    if-eqz v1, :ret
     invoke-direct {p0, v1, v4, v5}, Lcom/bossalien/racer01/ModMenu;->positionPanelView(Landroid/view/View;II)V
 
     :ret
@@ -2451,10 +2451,10 @@
 .method private positionPanelView(Landroid/view/View;II)V
     .locals 7
 
-    if-nez p1, :ret
+    if-eqz p1, :ret
 
     iget-object v3, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
-    if-nez v3, :ret
+    if-eqz v3, :ret
     invoke-virtual {v3}, Landroid/app/Activity;->getResources()Landroid/content/res/Resources;
     move-result-object v3
     invoke-virtual {v3}, Landroid/content/res/Resources;->getDisplayMetrics()Landroid/util/DisplayMetrics;
@@ -2464,14 +2464,14 @@
 
     invoke-virtual {p1}, Landroid/view/View;->getWidth()I
     move-result v1
-    if-lez v1, :width_ok
+    if-gtz v1, :width_ok
     invoke-virtual {p1}, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup$LayoutParams;
     move-result-object v0
     if-eqz v0, :no_lp_width
     iget v1, v0, Landroid/view/ViewGroup$LayoutParams;->width:I
 
     :no_lp_width
-    if-lez v1, :width_ok
+    if-gtz v1, :width_ok
     const/16 v2, 0x12c
     invoke-direct {p0, v2}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v1
@@ -2479,15 +2479,15 @@
     :width_ok
     invoke-virtual {p1}, Landroid/view/View;->getHeight()I
     move-result v2
-    if-lez v2, :height_ok
+    if-gtz v2, :height_ok
     invoke-virtual {p1}, Landroid/view/View;->getMeasuredHeight()I
     move-result v2
 
     :height_ok
-    if-lez v2, :height_ready
+    if-gtz v2, :height_ready
     invoke-virtual {p1}, Landroid/view/View;->getVisibility()I
     move-result v3
-    if-eqz v3, :height_ready
+    if-nez v3, :height_ready
     const/high16 v3, 0x40000000
     invoke-static {v1, v3}, Landroid/view/View$MeasureSpec;->makeMeasureSpec(II)I
     move-result v3
@@ -2511,10 +2511,7 @@
     move p2, v3
 
     :x_ok
-    if-lez v2, :clamp_y
-    goto :y_ok
-
-    :clamp_y
+    if-lez v2, :y_ok
     sub-int v4, v6, v2
     if-gez v4, :max_y_ok
     const/4 v4, 0
