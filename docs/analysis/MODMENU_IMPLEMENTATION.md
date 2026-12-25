@@ -122,6 +122,43 @@ more issues were fixed:
   not opened over a crew/narrative cutscene screen.
 - added final-screen and XP database log lines for diagnostics.
 
+### v18 fixes (relay event Instant Progress no longer opens broken relay results screen)
+
+`relayfail.log` showed Instant Progress on the 9th Shakedown relay event
+completing the event and playing the narrative cutscene, then failing ~5 s
+later when the map reactivated:
+
+```
+ArgumentOutOfRangeException: Parameter name: index
+  at List`1[T].get_Item
+  at RelayResultsScreen.InitRaceCompletedAnim ()
+  at RelayResultsScreen.SwitchState
+```
+
+Cause: `PlayerProfile.RaceCompleted` `0x6168ec` adds a single partial relay
+leg to `RelayManager` via `SetRaceResult` `0x87554c` whenever the event has the
+relay flag (`event+0x5d`). Instant Progress skips the relay sequence and never
+runs `SetupGrindRelay`, so for the relay/grind event `RelayManager.GetRaceCount`
+`0x875c24` returns 0 from unset grind state while `GetRacesDone` `0x875ba4`
+returns 1. Map activation calls `RelayManager.GoToNextRelayRaceIfRequired`
+`0x87633c`, which opened `RelayResultsScreen`; `SetupResultPrefabs` built zero
+rows for count 0, then `InitRaceCompletedAnim` indexed row `racesDone - 1` and
+threw, leaving the relay screen unresponsive.
+
+v18 calls `RelayManager.ResetRelayData` `0x876284` before and after
+`PlayerProfile.RaceCompleted` for relay events, clearing the partial result
+list and seen-results flag. `GoToNextRelayRaceIfRequired` then sees
+`GetRacesDone() == 0` and does not open the results screen, so Instant Progress
+returns straight to the map with the event pin already marked raced.
+
+### v18 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v18.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `8ab00ffd813b4ff9d7b6b085a7df308d5b6717a4f7106bd820a21779a118b84c`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v17 fixes (correct smali branch polarity in panel positioning)
 
 v16 removed the panel's layout margins, so with no successful repositioning the

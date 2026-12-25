@@ -906,10 +906,31 @@ static int instant_progress_action(void) {
     ((void (*)(void *, void *))il2_fn(0x8b9e40u))(NULL, you);  /* set_You */
     ((void (*)(void *, void *))il2_fn(0x8b98d4u))(NULL, them); /* set_Them */
 
+    /* Relay events: PlayerProfile.RaceCompleted appends a single partial leg
+     * to RelayManager via SetRaceResult. Instant Progress skips the relay race
+     * sequence entirely, so map activation later calls
+     * RelayManager.GoToNextRelayRaceIfRequired and can open RelayResultsScreen
+     * with mismatched state: for grind relays SetupGrindRelay never ran, so
+     * GetRaceCount() is 0 while GetRacesDone() is 1 and SetupResultPrefabs
+     * builds no entries; InitRaceCompletedAnim then throws
+     * ArgumentOutOfRangeException and the relay screen becomes unresponsive.
+     * Clear RelayManager before and after RaceCompleted so no partial relay
+     * results screen opens and progression returns straight to the map. */
+    int is_relay = (*(uint8_t *)(ev + 0x5d) & 1);
+    if (is_relay) {
+        ((void (*)(uint64_t))il2_fn(0x876284u))(0);
+        LOGI("instant progress: relay event, RelayManager reset before RaceCompleted");
+    }
+
     /* Normal profile win processing: stats, AddEventCompleted, daily battle
      * flags, mechanic counter, etc. */
     ((void (*)(void *, void *, void *, uint64_t))il2_fn(0x6168ecu))(profile, you, them, 0);
     LOGI("instant progress: RaceCompleted done");
+
+    if (is_relay) {
+        ((void (*)(uint64_t))il2_fn(0x876284u))(0);
+        LOGI("instant progress: RelayManager reset after RaceCompleted");
+    }
 
     /* World Tour / scheduled-pin events: mark the selected pin as raced/won
      * so the theme/sequence advances (also queues deferred narrative scenes). */
