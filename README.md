@@ -74,7 +74,9 @@ or specify an output path:
 ```
 
 If no keystore is configured, the build creates and reuses a local debug keystore at
-`build/debug.keystore`. To sign with your own key:
+`build/debug.keystore`. Note that Android requires the same signing key to update an
+existing install, so use your previous mod keystore if replacing an older modded APK
+(the debug key will conflict with prior releases). To sign with your own key:
 
 ```bash
 KEYSTORE=/path/to/my.keystore KS_ALIAS=myalias KS_PASS=secret KEY_PASS=secret \

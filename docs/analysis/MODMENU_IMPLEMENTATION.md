@@ -44,7 +44,12 @@ Game GUI elements used:
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (built from base APK)
 - `work/CSR-Racing-v5.1.5-ModMenu-v7.apk` (also copied to
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `5d543fbfb29cfc093b86e6b3ff2606c7397253c1c710f69481da879913b30d99`
+- SHA-256: `f5e480d72b619b884014950dc777ebb246014181e79a71aca14faed454cff398`
+- Signed with the same `work/dailybattle.keystore` key as v3–v6
+  (`CN=DailyBattlePatch`, cert SHA-256
+  `1b76b86238646f223fcfab1c5be9d7988f59b477e99bb4895c6aad2c668392bd`)
+  so it updates an existing modded installation; the repo default debug keystore
+  will not match prior releases.
 - Repack differences: `classes.dex` replaced, `lib/arm64-v8a/libmodmenu.so` added,
   20 PNGs added under `assets/modmenu/`, signature entries updated. `resources.arsc`
   stays `ZIP_STORED` and byte-identical; all other game entries unchanged.
