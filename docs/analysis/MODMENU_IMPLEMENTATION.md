@@ -102,6 +102,34 @@ Logs from v9 (`noprogress2.log`, `noprogress3.log`) showed:
   generic unavailable message.
 - added stage/pointer logging for the metadata usage cells and allocation checks.
 
+### v11 fixes (proper XP award, daily streak logging, popup screen guard)
+
+While reviewing the v10 logs and matching the game's normal reward flow, three
+more issues were fixed:
+
+- `RaceEventReward.XPPrize` (`reward+0x20`) is only an optional override that
+  defaults to `-1`; v9/v10 read it directly and clamped it to 0, so Instant
+  Progress never awarded XP. v11 computes XP with the same database call as the
+  game's reward screen (`XPEventsDatabase.GetXPPrizeForRaceComplete`
+  `0x91be7c` with `RaceWon=true`, after guarding the XPEvents configuration
+  pointer). Cash remains `RaceEventReward.GetCashReward` and gold is `GoldPrize`.
+- for Daily Battle rewards, the streak count logged via
+  `PlayerProfile.LogDailyBattleReward` is now re-read after
+  `DailyBattleReward.ApplyToProfile` (which increments it), matching
+  `RaceRewardScreen.UpdateProfile` instead of passing the pre-apply count.
+- progression popup dialogs (`ShowProgressionPopupForScreen` `0x6422dc`) are
+  only shown when the main map is still the active final screen, so they are
+  not opened over a crew/narrative cutscene screen.
+- added final-screen and XP database log lines for diagnostics.
+
+### v11 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v11.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `5e53eaefba917c4234cc6e8830fa85de3840e50b42bf4f43d87c1c0699d11ee4`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v10 artifacts
 
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to

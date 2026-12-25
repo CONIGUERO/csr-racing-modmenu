@@ -943,7 +943,15 @@ static int instant_progress_action(void) {
     if (reward) {
         int cash = ((int (*)(void *, uint64_t))il2_fn(0x8adf74u))(reward, 0);
         int gold = *(int *)((char *)reward + 0x10);
+        /* XPPrize (+0x20) defaults to -1 and is only an optional override;
+         * the game normally computes race XP through XPEventsDatabase. */
         int xp = *(int *)((char *)reward + 0x20);
+        void *gd = ((void *(*)(void *, uint64_t))il2_fn(0x7e9e94u))(NULL, 0);
+        void *xpdb = gd ? ((void *(*)(void *, uint64_t))il2_fn(0x7e9ddcu))(gd, 0) : NULL;
+        if (xpdb && *(void **)((char *)xpdb + 0x28)) {
+            int calc_xp = ((int (*)(void *, uint64_t, uint64_t))il2_fn(0x91be7cu))(xpdb, 1, 0);
+            if (calc_xp > 0) xp = calc_xp;
+        }
         int is_daily = ((int (*)(void *, uint64_t))il2_fn(0x8a0dc0u))(event, 0) & 1;
         if (is_daily) {
             void *dbm = ((void *(*)(void *, uint64_t))il2_fn(0x5b9944u))(NULL, 0);
@@ -955,8 +963,10 @@ static int instant_progress_action(void) {
                     (dbm, consecutive, tier, 1, 0);
                 if (dr) {
                     ((void (*)(void *, void *, uint64_t))il2_fn(0x5c2424u))(dr, profile, 0);
+                    /* ApplyToProfile advances the streak count; log the new value. */
+                    int consecutive_after = *(int *)((char *)pd + 0x128);
                     ((void (*)(void *, int, int, uint64_t))il2_fn(0x621560u))
-                        (profile, consecutive, 1, 0);
+                        (profile, consecutive_after, 1, 0);
                     int val = ((int (*)(void *, uint64_t))il2_fn(0x5c23acu))(dr, 0);
                     int type = ((int (*)(void *, uint64_t))il2_fn(0x5c23c4u))(dr, 0);
                     if (type == 1) gold -= val; else cash -= val;
@@ -970,8 +980,8 @@ static int instant_progress_action(void) {
             ((void (*)(void *, int, int, int, uint64_t))il2_fn(0x6166f4u))
                 (profile, cash, gold, xp, 0);
         }
-        LOGI("instant progress: rewards cash=%d gold=%d xp=%d daily=%d",
-             cash, gold, xp, is_daily);
+        LOGI("instant progress: rewards cash=%d gold=%d xp=%d daily=%d xpdb=%p",
+             cash, gold, xp, is_daily, xpdb);
     }
 
     /* High-stakes / boss event bookkeeping (boss car, boost status, etc.). */
@@ -1014,13 +1024,21 @@ static int instant_progress_action(void) {
         cutscene = 1;
     }
 
-    /* Show any eligible progression popup dialogs (reward screen and map). */
-    void *gd = ((void *(*)(void *, uint64_t))il2_fn(0x7e9e94u))(NULL, 0);
-    if (gd) {
-        void *pp = ((void *(*)(void *, uint64_t))il2_fn(0x7e9e34u))(gd, 0);
-        if (pp) {
-            ((void (*)(void *, int, void *, uint64_t))il2_fn(0x6422dcu))(pp, 0x22, NULL, 0);
-            ((void (*)(void *, int, void *, uint64_t))il2_fn(0x6422dcu))(pp, 2, NULL, 0);
+    /* Show eligible progression popup dialogs only while the main map is the
+     * active screen (never over a cutscene/crew progression screen). */
+    int screen_final = screen_after_refresh;
+    void *csm3 = ((void *(*)(void *, uint64_t))il2_fn(0x5b53a8u))(NULL, 0);
+    if (csm3)
+        screen_final = ((int (*)(void *, uint64_t))il2_fn(0x70dae4u))(csm3, 0);
+    LOGI("instant progress: final screen=%d", screen_final);
+    if (screen_final == 2) {
+        void *gd2 = ((void *(*)(void *, uint64_t))il2_fn(0x7e9e94u))(NULL, 0);
+        if (gd2) {
+            void *pp = ((void *(*)(void *, uint64_t))il2_fn(0x7e9e34u))(gd2, 0);
+            if (pp) {
+                ((void (*)(void *, int, void *, uint64_t))il2_fn(0x6422dcu))(pp, 0x22, NULL, 0);
+                ((void (*)(void *, int, void *, uint64_t))il2_fn(0x6422dcu))(pp, 2, NULL, 0);
+            }
         }
     }
 
