@@ -107,7 +107,7 @@ Logs from v9 (`noprogress2.log`, `noprogress3.log`) showed:
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
   `work/CSR-Racing-v5.1.5-ModMenu-v10.apk` and
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `11e445ec88d78bdb96aa1e54112d18c9630a1390660a6a879ede38ac8e0b680e`
+- SHA-256: `be5238ac483d430b4a3d5778e2b1ea31ea53a82a1a8b04ef280f4d1e45c4dc3e`
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
 ### v9 artifacts
