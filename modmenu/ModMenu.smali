@@ -12,9 +12,9 @@
 
 .field private static final CFG_NAME:Ljava/lang/String; = "modmenu.cfg"
 
-.field private static final FLAG_COUNT:I = 0x5
+.field private static final FLAG_COUNT:I = 0x4
 
-.field private static final VALID_MASK:I = 0x79
+.field private static final VALID_MASK:I = 0x59
 
 .field private static KEYS:[Ljava/lang/String;
 
@@ -57,6 +57,7 @@
 .field private btnCloseX:Landroid/widget/TextView;
 
 .field private btnResources:Landroid/widget/Button;
+.field private btnInstantProgress:Landroid/widget/Button;
 
 .field private panelVisible:Z
 
@@ -100,7 +101,7 @@
 .method static constructor <clinit>()V
     .locals 5
 
-    const/4 v0, 0x5
+    const/4 v0, 0x4
 
     new-array v1, v0, [Ljava/lang/String;
 
@@ -117,10 +118,6 @@
     aput-object v3, v1, v2
 
     const/4 v2, 0x3
-    const-string v3, "win"
-    aput-object v3, v1, v2
-
-    const/4 v2, 0x4
     const-string v3, "dailybattle"
     aput-object v3, v1, v2
 
@@ -141,10 +138,6 @@
     aput-object v3, v1, v2
 
     const/4 v2, 0x3
-    const-string v3, "Instant Win Race"
-    aput-object v3, v1, v2
-
-    const/4 v2, 0x4
     const-string v3, "Fix Daily Battle"
     aput-object v3, v1, v2
 
@@ -165,16 +158,12 @@
     aput v3, v1, v2
 
     const/4 v2, 0x3
-    const/4 v3, 0x5
-    aput v3, v1, v2
-
-    const/4 v2, 0x4
     const/4 v3, 0x6
     aput v3, v1, v2
 
     sput-object v1, Lcom/bossalien/racer01/ModMenu;->IDS:[I
 
-    const/4 v0, 0x5
+    const/4 v0, 0x4
     new-array v1, v0, [Ljava/lang/String;
     const/4 v2, 0x0
     const-string v3, "icon_fuel"
@@ -186,9 +175,6 @@
     const-string v3, "icon_shift"
     aput-object v3, v1, v2
     const/4 v2, 0x3
-    const-string v3, "icon_win"
-    aput-object v3, v1, v2
-    const/4 v2, 0x4
     const-string v3, "icon_daily"
     aput-object v3, v1, v2
     sput-object v1, Lcom/bossalien/racer01/ModMenu;->ICON_NAMES:[Ljava/lang/String;
@@ -315,6 +301,9 @@
 .end method
 
 .method public static native nativeGetSelectedCarName()Ljava/lang/String;
+.end method
+
+.method public static native nativeInstantProgress()I
 .end method
 
 
@@ -785,6 +774,23 @@
     move-exception v0
     const/4 v0, 0x0
     return-object v0
+.end method
+
+.method private static callNativeInstantProgress()I
+    .locals 2
+
+    :try_start_0
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->nativeInstantProgress()I
+    move-result v0
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    return v0
+
+    :catch_0
+    move-exception v0
+    const/16 v0, -0xa
+    return v0
 .end method
 
 
@@ -1870,7 +1876,7 @@
     invoke-virtual {v0, v1, v2}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
     # Checkbox array and restore flags
-    const/4 v1, 5
+    const/4 v1, 4
     new-array v2, v1, [Landroid/widget/CheckBox;
     iput-object v2, p0, Lcom/bossalien/racer01/ModMenu;->cbs:[Landroid/widget/CheckBox;
 
@@ -1898,7 +1904,7 @@
     const/4 v4, 0
 
     :cb_loop
-    const/4 v5, 5
+    const/4 v5, 4
     if-ge v4, v5, :cb_done
 
     # Toggle switch
@@ -2026,6 +2032,17 @@
     goto :cb_loop
 
     :cb_done
+    # Instant Progress action button (replaces the old Instant Win toggle)
+    const-string v5, "INSTANT PROGRESS"
+    invoke-direct {p0, v5}, Lcom/bossalien/racer01/ModMenu;->makeButton(Ljava/lang/String;)Landroid/widget/Button;
+    move-result-object v12
+    iput-object v12, p0, Lcom/bossalien/racer01/ModMenu;->btnInstantProgress:Landroid/widget/Button;
+    invoke-direct {p0, v12}, Lcom/bossalien/racer01/ModMenu;->stylePrimaryButton(Landroid/widget/Button;)V
+    const-string v5, "icon_win"
+    invoke-direct {p0, v12, v5}, Lcom/bossalien/racer01/ModMenu;->setButtonIcon(Landroid/widget/Button;Ljava/lang/String;)V
+    invoke-virtual {v12, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+    invoke-direct {p0, v0, v12}, Lcom/bossalien/racer01/ModMenu;->addFullWidthView(Landroid/view/ViewGroup;Landroid/view/View;)V
+
     # Footer actions
     new-instance v4, Landroid/widget/LinearLayout;
     iget-object v5, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
@@ -2516,7 +2533,7 @@
     invoke-static {v4}, Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I
     move-result v0
 
-    const/16 v5, 0x79
+    const/16 v5, 0x59
     and-int/2addr v0, v5
 
     goto :close
@@ -2556,7 +2573,7 @@
     const/4 v4, 0x0
 
     :loop
-    const/4 v8, 0x5
+    const/4 v8, 0x4
     if-ge v3, v8, :after_loop
 
     sget-object v8, Lcom/bossalien/racer01/ModMenu;->KEYS:[Ljava/lang/String;
@@ -2646,7 +2663,7 @@
     const/4 v3, 0x0
 
     :loop
-    const/4 v4, 0x5
+    const/4 v4, 0x4
     if-ge v2, v4, :done
 
     aget-object v4, v1, v2
@@ -2766,7 +2783,7 @@
     const/4 v0, 0x0
 
     :loop
-    const/4 v1, 0x5
+    const/4 v1, 0x4
     if-ge v0, v1, :done
 
     iget-object v1, p0, Lcom/bossalien/racer01/ModMenu;->cbs:[Landroid/widget/CheckBox;
@@ -2793,6 +2810,35 @@
     :done
     invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->saveConfig()V
     invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->updateStatus()V
+    return-void
+.end method
+
+
+.method private showInstantResult(I)V
+    .locals 2
+
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->statusView:Landroid/widget/TextView;
+    if-nez v0, :ret
+
+    if-nez p1, :ok
+
+    const/4 v1, -0x1
+    if-ne p1, v1, :no_event
+
+    const-string v1, "Instant Progress: unavailable here"
+    goto :set_text
+
+    :no_event
+    const-string v1, "Instant Progress: select an event on the main map first"
+    goto :set_text
+
+    :ok
+    const-string v1, "Instant Progress: win awarded"
+
+    :set_text
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    :ret
     return-void
 .end method
 
@@ -3701,6 +3747,15 @@
     return-void
 
     :not_resources
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->btnInstantProgress:Landroid/widget/Button;
+    if-ne p1, v0, :not_instant_progress
+
+    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->callNativeInstantProgress()I
+    move-result v0
+    invoke-direct {p0, v0}, Lcom/bossalien/racer01/ModMenu;->showInstantResult(I)V
+    return-void
+
+    :not_instant_progress
     iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->btnResCars:Landroid/widget/Button;
     if-ne p1, v0, :not_res_cars
 
@@ -3742,7 +3797,7 @@
     const/16 v3, 0x3e8
     sub-int/2addr v2, v3
     if-ltz v2, :not_main_row_tag
-    const/4 v3, 5
+    const/4 v3, 4
     if-ge v2, v3, :not_main_row_tag
     iget-object v3, p0, Lcom/bossalien/racer01/ModMenu;->cbs:[Landroid/widget/CheckBox;
     if-eqz v3, :not_main_row_tag

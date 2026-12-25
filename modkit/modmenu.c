@@ -22,18 +22,21 @@
 #endif
 
 /* Main-panel flag ids must match ModMenu.smali IDS/LABELS order.
- * Old ids 1 (cars) and 2 (upgrades) are intentionally unused now; those
- * features were replaced by the Resource Manager. */
+ * Old ids 1 (cars), 2 (upgrades) and 5 (instant win toggle) are intentionally
+ * unused now; those features were replaced by the Resource Manager and the
+ * Instant Progress action button. */
 enum {
     FLAG_INFINITE_FUEL = 0,
     FLAG_SUPER_NITROUS = 3,
     FLAG_AUTO_SHIFT = 4,
-    FLAG_INSTANT_WIN = 5,
     FLAG_FIX_DAILY_BATTLE = 6
 };
 
 static volatile int g_flags[32];
 static volatile int g_numbers[32];
+static void *g_instant_map_screen = NULL;
+static volatile void *g_instant_selected_event = NULL;
+static volatile int g_instant_map_active = 0;
 static volatile int g_initialized = 0;
 static volatile int g_dispatch_ready = 0;
 static uintptr_t g_base = 0;
@@ -128,7 +131,8 @@ enum {
     OP_GIVE_ALL_UPGRADES,
     OP_REVOKE_ALL_UPGRADES,
     OP_GIVE_ALL_CARS_UPGRADES,
-    OP_REVOKE_ALL_CARS_UPGRADES
+    OP_REVOKE_ALL_CARS_UPGRADES,
+    OP_INSTANT_PROGRESS
 };
 
 #define CMD_SLOTS 8
@@ -158,6 +162,20 @@ static int current_tid(void) {
 /* ------------------------------------------------------------------ */
 static void *il2_fn(uint32_t off) {
     return (void *)(g_base + (uintptr_t)off);
+}
+
+/* IL2CPP metadata usage cells hold a pointer to a slot containing Il2CppClass*. */
+static void *il2_class_from_cell(uint32_t off) {
+    void **slot = *(void ***)(g_base + (uintptr_t)off);
+    if (!slot) return NULL;
+    return *slot;
+}
+
+static void *il2_new_object(uint32_t class_cell_off) {
+    void *klass = il2_class_from_cell(class_cell_off);
+    if (!klass) return NULL;
+    typedef void *(*NewObjFn)(void *);
+    return ((NewObjFn)il2_fn(0x11ca368u))(klass);
 }
 
 static void *rm_get_manager(void) {
@@ -796,6 +814,153 @@ static int rm_apply_all_cars_upgrades_action(int level) {
     return 0;
 }
 
+/* ------------------------------------------------------------------ */
+/* Instant Progress: award a win on the currently selected map event   */
+/* and run the normal post-race progression/cutscene/dialog hooks.     */
+/* ------------------------------------------------------------------ */
+static int instant_progress_action(void) {
+    if (!__atomic_load_n(&g_instant_map_active, __ATOMIC_ACQUIRE))
+        return -1; /* main map screen is not active */
+    void *event = (void *)__atomic_load_n(&g_instant_selected_event, __ATOMIC_ACQUIRE);
+    if (!event)
+        return -1; /* no event selected */
+    void *map = __atomic_load_n(&g_instant_map_screen, __ATOMIC_ACQUIRE);
+
+    void *profile = rm_get_profile();
+    if (!profile) return -2;
+    void *pd = *(void **)((char *)profile + 0x18);
+    if (!pd) return -2;
+
+    /* Ensure RaceEventInfo.Instance exists and bind the selected event the
+     * same way the normal OnConfirmedEventStart/race-start path does. */
+    ((void (*)(void *, uint64_t))il2_fn(0x8a4e08u))(NULL, 0);
+    void *rei_cls = il2_class_from_cell(0x1895f80u);
+    if (!rei_cls) return -3;
+    void *rei_statics = *(void **)((char *)rei_cls + 0xa0);
+    if (!rei_statics) return -3;
+    void *rei = *(void **)rei_statics;
+    if (!rei) return -3;
+    ((void (*)(void *, void *))il2_fn(0x8a5cecu))(rei, event);
+
+    /* Build synthetic win/loss RaceResultsData like the game's own
+     * CareerModeMapScreen.OnAutoCompletePress does. */
+    void *you = il2_new_object(0x186cd60u);
+    void *them = il2_new_object(0x186cd60u);
+    if (!you || !them) return -3;
+
+    char *ev = (char *)event;
+    int event_id = *(int *)(ev + 0x84);
+    *(uint8_t *)((char *)you + 0x10) = 1;      /* IsWinner */
+    *(float *)((char *)you + 0x14) = 10.0f;    /* RaceTime */
+    *(float *)((char *)you + 0x1c) = 200.0f;   /* TopRaceSpeedMPH */
+    *(int *)((char *)you + 0x5c) = event_id;   /* EventID */
+    *(uint8_t *)((char *)them + 0x10) = 0;     /* IsWinner = false */
+    *(float *)((char *)them + 0x14) = 15.0f;   /* RaceTime */
+    *(int *)((char *)them + 0x5c) = event_id;  /* EventID */
+
+    /* Publish results to RaceResultsTracker (used by post-race flows). */
+    ((void (*)(void *, void *))il2_fn(0x8b9e40u))(NULL, you);  /* set_You */
+    ((void (*)(void *, void *))il2_fn(0x8b98d4u))(NULL, them); /* set_Them */
+
+    /* Normal profile win processing: stats, AddEventCompleted, daily battle
+     * flags, mechanic counter, etc. */
+    ((void (*)(void *, void *, void *, uint64_t))il2_fn(0x6168ecu))(profile, you, them, 0);
+
+    /* World Tour / scheduled-pin events: mark the selected pin as raced/won
+     * so the theme/sequence advances (also queues deferred narrative scenes). */
+    void *pin_detail = *(void **)(ev + 0xa8);
+    void *sched_pin = pin_detail ? *(void **)((char *)pin_detail + 0xa8) : NULL;
+    if (sched_pin) {
+        void *tx = ((void *(*)(void *, uint64_t))il2_fn(0x6636e0u))(NULL, 0);
+        if (tx) {
+            void *gs = il2_new_object(0x186c478u);
+            if (gs) {
+                ((void (*)(void *, uint64_t))il2_fn(0x7ebca4u))(gs, 0);
+                void *theme = ((void *(*)(void *, uint64_t))il2_fn(0x7ebd90u))(gs, 0);
+                if (theme && il2_str_len(theme) > 0) {
+                    ((void (*)(void *, void *, void *, uint64_t, uint64_t))il2_fn(0x7ec488u))
+                        (gs, theme, sched_pin, 1, 0);
+                }
+            }
+        }
+    }
+
+    /* Award the event's base cash/gold/XP reward and, for Daily Battle,
+     * apply/log its streak reward via the game's DailyBattleRewardManager. */
+    void *reward = *(void **)(ev + 0x18);
+    if (reward) {
+        int cash = ((int (*)(void *, uint64_t))il2_fn(0x8adf74u))(reward, 0);
+        int gold = *(int *)((char *)reward + 0x10);
+        int xp = *(int *)((char *)reward + 0x20);
+        int is_daily = ((int (*)(void *, uint64_t))il2_fn(0x8a0dc0u))(event, 0) & 1;
+        if (is_daily) {
+            void *dbm = ((void *(*)(void *, uint64_t))il2_fn(0x5b9944u))(NULL, 0);
+            void *req = ((void *(*)(void *, uint64_t))il2_fn(0x8a6600u))(NULL, 0);
+            if (dbm && req) {
+                int consecutive = *(int *)((char *)pd + 0x128);
+                int tier = ((int (*)(void *, uint64_t))il2_fn(0x8a6650u))(req, 0);
+                void *dr = ((void *(*)(void *, int, int, int, uint64_t))il2_fn(0x5c1dc0u))
+                    (dbm, consecutive, tier, 1, 0);
+                if (dr) {
+                    ((void (*)(void *, void *, uint64_t))il2_fn(0x5c2424u))(dr, profile, 0);
+                    ((void (*)(void *, int, int, uint64_t))il2_fn(0x621560u))
+                        (profile, consecutive, 1, 0);
+                    int val = ((int (*)(void *, uint64_t))il2_fn(0x5c23acu))(dr, 0);
+                    int type = ((int (*)(void *, uint64_t))il2_fn(0x5c23c4u))(dr, 0);
+                    if (type == 1) gold -= val; else cash -= val;
+                }
+            }
+        }
+        if (cash < 0) cash = 0;
+        if (gold < 0) gold = 0;
+        if (xp < 0) xp = 0;
+        if (cash || gold || xp) {
+            ((void (*)(void *, int, int, int, uint64_t))il2_fn(0x6166f4u))
+                (profile, cash, gold, xp, 0);
+        }
+    }
+
+    /* High-stakes / boss event bookkeeping (boss car, boost status, etc.). */
+    int high = ((int (*)(void *, uint64_t))il2_fn(0x8a13b4u))(event, 0) & 1;
+    if (high) {
+        ((void (*)(void *, int, void *, uint64_t))il2_fn(0x674278u))(NULL, 1, event, 0);
+    }
+
+    /* Refresh the map to the next incomplete event/group. */
+    if (map) {
+        ((void (*)(void *, uint64_t))il2_fn(0x731ff0u))(map, 0);
+    }
+
+    /* Post-race cutscenes/dialogs (crew member/leader/boss defeats, narrative
+     * scenes, high-stakes finished screen, deferred world tour scenes). */
+    int cutscene = 0;
+    typedef uint64_t (*SetupFn)(void *, uint64_t, uint64_t);
+    if (((SetupFn)il2_fn(0x8efd08u))(NULL, 0, 0) & 1u) cutscene = 1;
+    if (pin_detail) {
+        if (((SetupFn)il2_fn(0x8eff80u))(NULL, 0, 0) & 1u) cutscene = 1;
+    }
+    if (!cutscene && sched_pin && pin_detail) {
+        void *tx2 = ((void *(*)(void *, uint64_t))il2_fn(0x6636e0u))(NULL, 0);
+        if (tx2) {
+            ((void (*)(void *, uint64_t))il2_fn(0x737560u))(map, 0);
+        }
+    }
+
+    /* Show any eligible progression popup dialogs (reward screen and map). */
+    void *gd = ((void *(*)(void *, uint64_t))il2_fn(0x7e9e94u))(NULL, 0);
+    if (gd) {
+        void *pp = ((void *(*)(void *, uint64_t))il2_fn(0x7e9e34u))(gd, 0);
+        if (pp) {
+            ((void (*)(void *, int, void *, uint64_t))il2_fn(0x6422dcu))(pp, 0x22, NULL, 0);
+            ((void (*)(void *, int, void *, uint64_t))il2_fn(0x6422dcu))(pp, 2, NULL, 0);
+        }
+    }
+
+    rm_request_save();
+    LOGI("instant progress: event=%d pin=%p cutscene=%d", event_id, sched_pin, cutscene);
+    return 0;
+}
+
 static void exec_cmd(Cmd *c) {
     c->result = 0;
     c->rc = 0;
@@ -829,6 +994,9 @@ static void exec_cmd(Cmd *c) {
             break;
         case OP_REVOKE_ALL_CARS_UPGRADES:
             c->rc = rm_apply_all_cars_upgrades_action(0);
+            break;
+        case OP_INSTANT_PROGRESS:
+            c->rc = instant_progress_action();
             break;
         default:
             c->rc = -1;
@@ -932,8 +1100,9 @@ static int rm_dispatch_sync(int op, int a0, int a1, int *out_result) {
 /* ------------------------------------------------------------------ */
 static ModHook h_spend_fuel, h_get_fuel;
 static ModHook h_get_account, h_get_boost_used;
-static ModHook h_calc_rating, h_rsr_fixed_update;
+static ModHook h_calc_rating;
 static ModHook h_car_select_update, h_delta_time;
+static ModHook h_event_panel_selected, h_map_activate, h_map_deactivate, h_map_event_selected;
 
 /* --- Fuel ---------------------------------------------------------- */
 static int (*volatile orig_spend_fuel)(void *, int);
@@ -1042,31 +1211,41 @@ static void hook_calc_rating(void *gcl) {
     ((GearUpFn)(g_base + 0x7f6a68u))(gcl, (uint64_t)(new_gear == 1), 0);
 }
 
-/* --- Instant win --------------------------------------------------- */
-static void (*volatile orig_rsr_fixed_update)(void *);
+/* --- Main map / selected event tracking ---------------------------- */
+static void (*volatile orig_event_pane_selected)(void *, void *);
 
-static void hook_rsr_fixed_update(void *self) {
-    if (!orig_rsr_fixed_update) return;
-    if (flag_on(FLAG_INSTANT_WIN) && self) {
-        char *rsr = (char *)self;
-        void *human = *(void **)(rsr + 0x20);
-        if (human && *(uint8_t *)(rsr + 0x50) == 0) {
-            float race_dist = *(float *)(rsr + 0x40);
-            float *dist = (float *)((char *)human + 0xb8);
-            if (*dist <= race_dist) *dist = race_dist + 0.01f;
-            void *timer = *(void **)(rsr + 0x30);
-            if (timer) {
-                *(float *)((char *)timer + 0x2c) = 0.001f;
-                *(float *)((char *)timer + 0x30) = 0.001f;
-                float mph = *(float *)((char *)human + 0xc8) * 2.23694f;
-                *(float *)((char *)timer + 0x40) = mph;
-                *(float *)((char *)timer + 0x44) = mph;
-            }
-            *(float *)(rsr + 0x44) = 0.001f;
-            *(uint8_t *)(rsr + 0x50) = 1;
-        }
+static void hook_event_pane_selected(void *pane, void *event) {
+    if (event)
+        __atomic_store_n(&g_instant_selected_event, event, __ATOMIC_RELEASE);
+    if (orig_event_pane_selected) orig_event_pane_selected(pane, event);
+}
+
+static void (*volatile orig_map_activate)(void *, int);
+
+static void hook_map_activate(void *self, int already_on_stack) {
+    if (self) {
+        __atomic_store_n(&g_instant_map_screen, self, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_instant_map_active, 1, __ATOMIC_RELEASE);
     }
-    orig_rsr_fixed_update(self);
+    if (orig_map_activate) orig_map_activate(self, already_on_stack);
+}
+
+static void (*volatile orig_map_deactivate)(void *);
+
+static void hook_map_deactivate(void *self) {
+    void *tracked = __atomic_load_n(&g_instant_map_screen, __ATOMIC_ACQUIRE);
+    if (!tracked || self == tracked)
+        __atomic_store_n(&g_instant_map_active, 0, __ATOMIC_RELEASE);
+    if (orig_map_deactivate) orig_map_deactivate(self);
+}
+
+static void (*volatile orig_map_event_selected)(void *, void *, int);
+
+static void hook_map_event_selected(void *self, void *event, int is_auto_select) {
+    if (self) __atomic_store_n(&g_instant_map_screen, self, __ATOMIC_RELEASE);
+    if (event) __atomic_store_n(&g_instant_selected_event, event, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_instant_map_active, 1, __ATOMIC_RELEASE);
+    if (orig_map_event_selected) orig_map_event_selected(self, event, is_auto_select);
 }
 
 /* --- Deferred My Cars list refresh -------------------------------- */
@@ -1110,8 +1289,11 @@ static void install_hooks(void) {
         { &h_get_account,      0x6abf78u, (void *)hook_get_account,      (void **)&orig_get_account,      "UserManager.get_currentAccount" },
         { &h_get_boost_used,   0x611230u, (void *)hook_get_boost_used,   (void **)&orig_get_boost_used,   "PlayerProfile.get_BoostNitrousUsed" },
         { &h_calc_rating,      0x7f6308u, (void *)hook_calc_rating,      (void **)&orig_calc_rating,      "GearChangeLogic.CalculateChangeGearRating" },
-        { &h_rsr_fixed_update, 0x7d8fd0u, (void *)hook_rsr_fixed_update, (void **)&orig_rsr_fixed_update, "RaceStateRace.FixedUpdate" },
         { &h_car_select_update, 0x74fc0cu, (void *)hook_car_select_update, (void **)&orig_car_select_update, "CarSelectScreen.Update" },
+        { &h_event_panel_selected, 0x8c2994u, (void *)hook_event_pane_selected, (void **)&orig_event_pane_selected, "EventPane.OnEventSelected" },
+        { &h_map_activate,        0x72e47cu, (void *)hook_map_activate,        (void **)&orig_map_activate,        "CareerModeMapScreen.OnActivate" },
+        { &h_map_deactivate,      0x72f63cu, (void *)hook_map_deactivate,      (void **)&orig_map_deactivate,      "CareerModeMapScreen.OnDeactivate" },
+        { &h_map_event_selected,  0x7339a8u, (void *)hook_map_event_selected,  (void **)&orig_map_event_selected,  "CareerModeMapScreen.OnEventSelected" },
     };
     for (size_t i = 0; i < sizeof(defs) / sizeof(defs[0]); i++) {
         /* The _ex variant publishes the trampoline into the orig_* slot before
@@ -1318,6 +1500,17 @@ Java_com_bossalien_racer01_ModMenu_nativeRevokeAllCarsUpgrades(JNIEnv *env, jcla
     (void)cls;
     if (rm_ready_or_init() != 0) return;
     rm_dispatch_sync(OP_REVOKE_ALL_CARS_UPGRADES, 0, 0, NULL);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_bossalien_racer01_ModMenu_nativeInstantProgress(JNIEnv *env, jclass cls) {
+    (void)env;
+    (void)cls;
+    if (rm_ready_or_init() != 0) return -10;
+    int result = 0;
+    int rc = rm_dispatch_sync(OP_INSTANT_PROGRESS, 0, 0, &result);
+    if (rc != 0) return rc;
+    return result;
 }
 
 JNIEXPORT jstring JNICALL

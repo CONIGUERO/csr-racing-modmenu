@@ -1,6 +1,82 @@
-# CSR Racing 5.1.5 — Mod Menu Implementation (v7: in-game GUI skin)
+# CSR Racing 5.1.5 — Mod Menu Implementation (v8: Instant Progress action)
 
-## v7 Game GUI elements (current)
+## v8 Instant Progress (current)
+
+The old **Instant Win Race** toggle (flag id `5`) has been replaced by an
+**INSTANT PROGRESS** action button in the main panel. It does not toggle a flag and
+does not alter `RaceStateRace`; instead it performs the selected map event's win
+through the game's own progression APIs on the Unity main thread.
+
+What the button does (`instant_progress_action()` in `modkit/modmenu.c`):
+
+1. **Selected-event tracking:** hooks `EventPane.OnEventSelected` `0x8c2994`,
+   `CareerModeMapScreen.OnActivate` `0x72e47c`, `OnDeactivate` `0x72f63c`, and
+   `OnEventSelected` `0x7339a8` to remember the active map screen and its selected
+   `RaceEventData*`. It refuses to act when the main map is not active or no event is
+   selected.
+2. **Bind current event:** calls `RaceEventInfo.PopulateFromRaceEvent`
+   (`0x8a5cec`) — the same path as `CareerModeMapScreen.OnConfirmedEventStart` — so
+   event type flags, rival/car setup, daily-battle rollover (`RaceDailyBattle`), and
+   `RaceEventInfo.CurrentEvent` match a normal event start.
+3. **Synthetic win result:** allocates two `RaceResultsData` objects with the game's
+   class cell `0x186cd60`, sets You as winner (`10.0s`, 200 MPH), Them as loser
+   (`15.0s`) and both `EventID`s to the selected event, then publishes them through
+   `RaceResultsTracker.set_You` `0x8b9e40` / `set_Them` `0x8b98d4`.
+4. **Profile win:** calls `PlayerProfile.RaceCompleted` `0x6168ec`, which updates
+   win/entered/mechanic/daily-battle counters and calls `AddEventCompleted`
+   (`0x6174a4`) for the selected event ID.
+5. **Event-type progression:**
+   - **World Tour / special events:** reads `event+0xa8` (`PinDetail`) →
+     `PinDetail+0xa8` (`ScheduledPin`) and calls `GameStateFacade.SetPinToRaced`
+     `0x7ec488` with `GameStateFacade.get_CurrentWorldTourThemeID` `0x7ebd90`, so the
+     pin schedule/sequence/theme completion advances and any deferred narrative scene
+     is queued.
+   - **Daily Battle:** replicates `RaceRewardScreen.UpdateProfile`'s daily-battle
+     handling via `DailyBattleRewardManager.GetReward` `0x5c1dc0`,
+     `DailyBattleReward.ApplyToProfile` `0x5c2424`, and
+     `PlayerProfile.LogDailyBattleReward` `0x621560`, then applies the remaining event
+     reward with `PlayerProfile.RaceReward` `0x6166f4`.
+   - **High-stakes / boss events:** calls `BoostNitrous.DoRaceReward` `0x674278`
+     (boss-car award, boost status, challenge state) like the normal reward screen.
+6. **Rewards:** reads the event's `RaceEventReward` (`event+0x18`) and awards its
+   base cash/gold/XP through `PlayerProfile.RaceReward` `0x6166f4` (cash uses
+   `RaceEventReward.GetCashReward` `0x8adf74`; daily-battle reward amounts are not
+   counted twice).
+7. **Post-race flow:** refreshes the map with
+   `CareerModeMapScreen.AutoSelectGroupOrEvent` `0x731ff0`, then runs the normal
+   post-race cutscene/dialog entry points:
+   - `CrewProgressionSetup.PostRaceSetupCrewProgressionScreen` `0x8efd08` (crew
+     member/leader/boss defeat cutscenes),
+   - `CrewProgressionSetup.PostRaceSetupForNarrativeScene` `0x8eff80` (narrative
+     scenes and `HighStakesFinishedScreen` for high-stakes events),
+   - `CareerModeMapScreen.ShowDeferredNarrativeSceneIfRequired` `0x737560` for
+     deferred World Tour scenes,
+   - `ProgressionPopupsDatabase.ShowProgressionPopupForScreen` `0x6422dc` for the
+     reward-screen (`0x22`) and map-screen (`2`) progression dialogs.
+8. Requests an immediate profile save via `PlayerProfileManager`
+   `0x855d28` and reports the result in the panel status line.
+
+The main panel now has **4 toggle flags** (IDs preserved): Infinite Fuel `0`,
+Unlimited Super Nitrous `3`, Auto Perfect Shift `4`, Fix Daily Battle `6`. Legacy
+flags 1/2/5 are ignored (`VALID_MASK = 0x59`). `modmenu/ModMenu.smali` exposes
+`nativeInstantProgress()I` and calls it from the new full-width gold
+`INSTANT PROGRESS` button (using the game's checkered-arrow `icon_win` asset).
+
+### v8 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (built from base APK)
+- `work/CSR-Racing-v5.1.5-ModMenu-v8.apk` (also copied to
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `6e146bfc2fc62b9d06b00013ce48ab6e71b56216cf6f40d76188b1e8115f5c3c`
+- Signed with the same `work/dailybattle.keystore` key as v3–v7
+  (`CN=DailyBattlePatch`, cert SHA-256
+  `1b76b86238646f223fcfab1c5be9d7988f59b477e99bb4895c6aad2c668392bd`)
+  so it updates an existing modded installation.
+- Repack differences: `classes.dex` replaced, `lib/arm64-v8a/libmodmenu.so` added,
+  20 PNGs added under `assets/modmenu/`, signature entries updated. `resources.arsc`
+  stays `ZIP_STORED` and byte-identical; all other game entries unchanged.
+
+## v7 Game GUI elements
 
 The overlay now looks like part of CSR Racing by loading real textures extracted from
 the supplied base APK's Unity `assets/bin/Data` at build time. Nothing extracted is
@@ -26,10 +102,11 @@ Game GUI elements used:
 - **Toggles:** ON track uses `Bar_Energy`; OFF track uses `Bar_Frame`, with silver
   circular thumbs instead of default Android checkboxes.
 - **Close button:** red X badge cropped from `GUIFast_SmallStuff_Tint` (`close_x`).
-- **Main feature icons:** actual game textures for each row — `fuelcost_blue`,
+- **Main feature icons:** actual game textures for each toggle row — `fuelcost_blue`,
   nitrous bottle from `all-upgrades-icon`, speedometer from `PlayerProfileAtlas`
-  (Auto Perfect Shift), `go_race_button` checkered arrow (Instant Win Race), and
-  recoloured `Pin_battle` silhouette (Fix Daily Battle).
+  (Auto Perfect Shift), and recoloured `Pin_battle` silhouette (Fix Daily Battle);
+  the Instant Progress button uses the game's `go_race_button` checkered arrow
+  (`icon_win`).
 - **Resource Manager:** CARS/UPGRADES tabs get the game's car badge
   (`PlayerProfileAtlas`) and wrench icon; car rows show the car badge and game
   gold/steel owned-state cards; upgrade rows show the game's seven upgrade icons
@@ -133,7 +210,7 @@ Fixed by adding `mod_hook_install_b_ex` / `mod_hook_install_b_offset_ex` in `hoo
 ## v2 corrections
 
 1. **Draggable MOD button fixed** — `ModMenu.handleTouch` rewritten: uses `getActionMasked`, raw-coordinate delta + touch slop, moves with `view.setX/setY` clamped to screen, click only fires on tap (`performClick`) and not after drag; touch events are consumed.
-2. **Old Unlock / Free Cars and Free / Max Upgrades toggles removed** — main panel now has 4 flags only (IDs preserved): Infinite Fuel `0`, Unlimited Super Nitrous `3`, Auto Perfect Shift `4`, Instant Win Race `5`. Legacy flags 1/2 are ignored/masked from config. Their old hooks (GetOwnedCar auto-grant, GetCurrentCar/GetCurrentCarUpgradeSetup auto-max, upgrade cost getters) and free car-purchase patches were removed.
+2. **Old Unlock / Free Cars and Free / Max Upgrades toggles removed** — main panel now has 4 flags only (IDs preserved; Instant Win Race `5` was later replaced by the Instant Progress button in v8): Infinite Fuel `0`, Unlimited Super Nitrous `3`, Auto Perfect Shift `4`, Fix Daily Battle `6`. Legacy flags 1/2/5 are ignored/masked from config. Their old hooks (GetOwnedCar auto-grant, GetCurrentCar/GetCurrentCarUpgradeSetup auto-max, upgrade cost getters) and free car-purchase patches were removed.
 3. **Resource Manager panel added** (`RESOURCES` button):
    - **CARS tab**: paginated list of runtime `CarDatabase.GetAllCars` entries (~163, 20/page), each row toggles give/revoke for that car; `GIVE ALL` / `REVOKE ALL` buttons; page/owned status label.
    - **UPGRADES tab** (applies to currently selected owned car): per-type rows (`Engine`, `Turbo`, `Intake`, `Nitrous`, `Body`, `Tires`, `Transmission`) with current level `LVL n/5` and `MAX`/`0` buttons; `MAX ALL`/`ZERO ALL` for current car; `ALL CARS MAX`/`ALL CARS ZERO` for all owned cars.
@@ -147,14 +224,14 @@ Fixed by adding `mod_hook_install_b_ex` / `mod_hook_install_b_offset_ex` in `hoo
 | Infinite Fuel (flag 0) | Hooks `PlayerProfile.SpendFuel` `0x616114` (return 1), `PlayerProfile.GetFuel` `0x616224` (return `FuelManager.CurrentMaxFuel 0x8286fc`). |
 | Unlimited Super Nitrous (flag 3) | Hooks `UserManager.get_currentAccount` `0x6abf78` (writes only `Account+0x64=999`), `PlayerProfile.get_BoostNitrousUsed` `0x611230` (return 0). Dynamic patches: `BoostNitrous.HaveBoostNitrous` `0x67341c` -> `mov w0,#1; ret`; `RaceCar.Initialise` gate `0x647f68` -> `nop`. |
 | Auto Perfect Shift (flag 4) | Hook `GearChangeLogic.CalculateChangeGearRating` `0x7f6308`; on Perfect(8)/Now(3) inside perfect window for human car -> `GearBox.GearShiftUp 0x7f4118`, `Engine.set_BustingTheEngine 0x5d3c9c`, `GearChangeLogic.GearUp 0x7f6a68`. |
-| Instant Win Race (flag 5) | Hook `RaceStateRace.FixedUpdate` `0x7d8fd0`; forces human distance > raceDistance, milestone times/speeds, `humanFinishTime=0.001f`, `humanTimeSet=1`; normal RaceComplete/RaceStateEnd flow handles win/rewards. |
+| Instant Progress (action button, no flag) | JNI `nativeInstantProgress` dispatches `OP_INSTANT_PROGRESS` on the Unity main thread. Hooks `EventPane.OnEventSelected` `0x8c2994`, `CareerModeMapScreen.OnActivate` `0x72e47c`, `OnDeactivate` `0x72f63c`, `OnEventSelected` `0x7339a8` track the active map/selected event. Action binds `RaceEventInfo.CurrentEvent` (`PopulateFromRaceEvent` `0x8a5cec`), publishes synthetic winner `RaceResultsData` to `RaceResultsTracker`, calls `PlayerProfile.RaceCompleted` `0x6168ec`, `GameStateFacade.SetPinToRaced` `0x7ec488` for World Tour pins, `DailyBattleRewardManager.GetReward`/`ApplyToProfile` + `LogDailyBattleReward` for daily battle, `PlayerProfile.RaceReward` `0x6166f4`, `BoostNitrous.DoRaceReward` `0x674278` for high stakes, and runs `CrewProgressionSetup.PostRaceSetupCrewProgressionScreen` `0x8efd08` / `PostRaceSetupForNarrativeScene` `0x8eff80`, deferred narrative, and progression popups. |
 | Fix Daily Battle (flag 6) | Dynamic patch of `PlayerProfile.GetTimeUntilNextDailyBattle` `0x613e54`: `b 0x613f80` → `b 0x613f18` (clamp negative/clock-cheat return path). Restored when unchecked. |
 | Resource Manager actions (no flag) | Hooks `UnityEngine.Time.get_deltaTime` `0x1129010`; JNI calls from Android UI thread enqueue mutex/condvar commands drained on Unity main thread via trampoline, wait up to 3s (re-entrant if already Unity thread). Car enumeration uses `CarDatabase.GetAllCars 0x684524`, `GetCarNiceName 0x68d9fc`; grant uses `PlayerProfile.GiveCar 0x618ba0` after direct owned-list scan (no duplicate); revoke edits `CarsOwned`/`NewCars` lists directly (string compare), uses `ClearLastAcquiredCar 0x618b30`, `set_CurrentlySelectedCarDBKey 0x611f58`, `UpdateCurrentPhysicsSetup 0x61837c`, `CarInfoUI.SetCurrentCarIDKey 0x72f634`; upgrades read the `Dictionary<int,CarUpgradeStatus>` keys/values arrays directly (`dict+0x20` keys int array, `dict+0x28` values pointer array, array data at `+0x20`) rather than generic `get_Item`, so Max/Zero never throws on missing keys; reset/max `levelOwned +0x10`, `levelFitted +0x11`, `evoOwned +0x12` on every status value; save via `PlayerProfileManager.RequestImmediateSaveActiveProfile 0x855d28`. |
 
 JNI methods exported by `libmodmenu.so` (match `ModMenu.smali`):
 `nativeInit`, `nativeSetFlag`, `nativeGetFlag`, `nativeSetNumber`,
 `nativeGetCarCount`, `nativeGetCarName`, `nativeIsCarOwned`, `nativeGiveCar`, `nativeRevokeCar`, `nativeGiveAllCars`, `nativeRevokeAllCars`,
-`nativeGetUpgradeCount`, `nativeGetUpgradeName`, `nativeGetUpgradeLevel`, `nativeSetUpgradeLevel`, `nativeGiveAllUpgrades`, `nativeRevokeAllUpgrades`, `nativeGiveAllCarsUpgrades`, `nativeRevokeAllCarsUpgrades`, `nativeGetSelectedCarName`.
+`nativeGetUpgradeCount`, `nativeGetUpgradeName`, `nativeGetUpgradeLevel`, `nativeSetUpgradeLevel`, `nativeGiveAllUpgrades`, `nativeRevokeAllUpgrades`, `nativeGiveAllCarsUpgrades`, `nativeRevokeAllCarsUpgrades`, `nativeGetSelectedCarName`, `nativeInstantProgress`.
 
 ## Build / repack (repository pipeline)
 
@@ -176,6 +253,6 @@ key, or let it create `build/debug.keystore` automatically.
 
 - `apksigner verify --verbose --print-certs` -> v1/v2/v3 true.
 - `zipfile.testzip()` clean; 2520 entries; `resources.arsc` method 0 and byte-identical; manifest/libil2cpp/libmain/libunity byte-identical; `classes.dex` and `libmodmenu.so` match built artifacts.
-- `DexCheck` confirms 3160 classes, new `ModMenu` v2 with all 20 native methods and attach hook.
+- `DexCheck` confirms 3160 classes, `ModMenu` with all 21 native methods (including `nativeInstantProgress`) and attach hook; v8 APK verified with v1/v2/v3 signatures, identical `resources.arsc`/`libil2cpp.so`, and same prior signing certificate.
 - Native library builds cleanly with clang and `dlopen`s successfully on arm64 Termux; all expected JNI symbols exported; original patch words verified against `libil2cpp.so`.
 - Static analysis only for runtime behavior; smoke-test on cloned install recommended, check `logcat -s CSRModMenu` (expect hook logs, `native=OK` in panel). Subagent reports: `work/analysis/rm_cars.md`, `rm_upgrades.md`, `sn_allraces.md`, `rm_dispatch.md`, `rm_ui.md`.

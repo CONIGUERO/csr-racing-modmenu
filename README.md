@@ -21,7 +21,10 @@ base APK  ──►  disassemble classes.dex
 - **Infinite Fuel**
 - **Unlimited Super Nitrous**
 - **Auto Perfect Shift**
-- **Instant Win Race**
+- **Instant Progress** (action button) — checks the currently selected event on the
+  main map (career, crew race, daily battle, special events, crew leaders, bosses,
+  World Tour pins) and awards a win through the game's own completion path, including
+  rewards, event/pin progression, and post-race cutscenes/dialog sequences
 - **Fix Daily Battle**
 - **Resource Manager** (`CARS` / `UPGRADES` tabs)
   - Give/revoke individual cars, `GIVE ALL`, `REVOKE ALL`, paging
@@ -29,7 +32,7 @@ base APK  ──►  disassemble classes.dex
 - **Game-GUI skin** — built at runtime from the supplied base APK's own GUI elements:
   carbon-fibre header strip, CSR logo, metallic `Bar_Frame` buttons/status bar,
   orange `Bar_Energy` primary buttons/toggles, red X close badge, and the game's
-  fuel, nitrous, shift, win, daily-battle, car and upgrade icons
+  fuel, nitrous, shift, daily-battle, car, upgrade and checkered-arrow win icons
 - Draggable `MOD` launcher button and persisted menu settings
 
 All native hook addresses are specific to the **5.1.5 arm64-v8a build** (versionCode
@@ -117,7 +120,7 @@ Make a backup/save copy before testing; all resource actions modify the active p
 ```text
 build_modmenu.sh                One-command base APK -> signed modded APK build
 requirements.txt                Python deps for game GUI texture extraction
-modmenu/ModMenu.smali           Current v7 game-GUI mod menu smali (JNI UI layer)
+modmenu/ModMenu.smali           Current v8 game-GUI mod menu smali (JNI UI layer)
 modmenu/legacy/                 Earlier v1/v2/v4/v5 menu smali versions
 modmenu/tools/                  DexCheck / UnityDump Java inspection helpers
 modkit/                         Native modmenu.c, hook.c/h and test sources
