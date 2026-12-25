@@ -2411,25 +2411,13 @@
     iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->floatingButton:Landroid/widget/Button;
     if-nez v0, :ret
 
-    iget-object v1, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
-    if-nez v1, :ret
-
-    invoke-virtual {v1}, Landroid/app/Activity;->getResources()Landroid/content/res/Resources;
-    move-result-object v1
-    invoke-virtual {v1}, Landroid/content/res/Resources;->getDisplayMetrics()Landroid/util/DisplayMetrics;
-    move-result-object v1
-    iget v2, v1, Landroid/util/DisplayMetrics;->widthPixels:I
-    iget v3, v1, Landroid/util/DisplayMetrics;->heightPixels:I
-
     invoke-virtual {v0}, Landroid/view/View;->getX()F
     move-result v4
-    invoke-static {v4}, Ljava/lang/Math;->round(F)I
-    move-result v4
+    float-to-int v4, v4
 
     invoke-virtual {v0}, Landroid/view/View;->getY()F
     move-result v5
-    invoke-static {v5}, Ljava/lang/Math;->round(F)I
-    move-result v5
+    float-to-int v5, v5
 
     invoke-virtual {v0}, Landroid/view/View;->getHeight()I
     move-result v6
@@ -2474,15 +2462,15 @@
     iget v5, v3, Landroid/util/DisplayMetrics;->widthPixels:I
     iget v6, v3, Landroid/util/DisplayMetrics;->heightPixels:I
 
-    invoke-virtual {p1}, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup$LayoutParams;
-    move-result-object v0
-    if-nez v0, :ret
-    check-cast v0, Landroid/view/ViewGroup$MarginLayoutParams;
-
-    iget v1, v0, Landroid/view/ViewGroup$LayoutParams;->width:I
-    if-lez v1, :width_ok
     invoke-virtual {p1}, Landroid/view/View;->getWidth()I
     move-result v1
+    if-lez v1, :width_ok
+    invoke-virtual {p1}, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup$LayoutParams;
+    move-result-object v0
+    if-eqz v0, :no_lp_width
+    iget v1, v0, Landroid/view/ViewGroup$LayoutParams;->width:I
+
+    :no_lp_width
     if-lez v1, :width_ok
     const/16 v2, 0x12c
     invoke-direct {p0, v2}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
@@ -2497,6 +2485,9 @@
 
     :height_ok
     if-lez v2, :height_ready
+    invoke-virtual {p1}, Landroid/view/View;->getVisibility()I
+    move-result v3
+    if-eqz v3, :height_ready
     const/high16 v3, 0x40000000
     invoke-static {v1, v3}, Landroid/view/View$MeasureSpec;->makeMeasureSpec(II)I
     move-result v3
@@ -2520,6 +2511,10 @@
     move p2, v3
 
     :x_ok
+    if-lez v2, :clamp_y
+    goto :y_ok
+
+    :clamp_y
     sub-int v4, v6, v2
     if-gez v4, :max_y_ok
     const/4 v4, 0
@@ -2533,9 +2528,10 @@
     move p3, v4
 
     :y_ok
-    iput p2, v0, Landroid/view/ViewGroup$MarginLayoutParams;->leftMargin:I
-    iput p3, v0, Landroid/view/ViewGroup$MarginLayoutParams;->topMargin:I
-    invoke-virtual {p1, v0}, Landroid/view/View;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
+    int-to-float v3, p2
+    invoke-virtual {p1, v3}, Landroid/view/View;->setX(F)V
+    int-to-float v4, p3
+    invoke-virtual {p1, v4}, Landroid/view/View;->setY(F)V
 
     :ret
     return-void
@@ -2578,7 +2574,7 @@
     invoke-direct {v10, v8, v2}, Landroid/widget/FrameLayout$LayoutParams;-><init>(II)V
     const/16 v1, 0x33
     iput v1, v10, Landroid/widget/FrameLayout$LayoutParams;->gravity:I
-    invoke-virtual {v10, v4, v5, v6, v6}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
+    invoke-virtual {v10, v6, v6, v6, v6}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
     iget-object v9, p0, Lcom/bossalien/racer01/ModMenu;->panel:Landroid/widget/LinearLayout;
     invoke-virtual {v0, v9, v10}, Landroid/app/Activity;->addContentView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
@@ -2605,7 +2601,7 @@
     invoke-direct {v10, v7, v2}, Landroid/widget/FrameLayout$LayoutParams;-><init>(II)V
     const/16 v1, 0x33
     iput v1, v10, Landroid/widget/FrameLayout$LayoutParams;->gravity:I
-    invoke-virtual {v10, v4, v5, v6, v6}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
+    invoke-virtual {v10, v6, v6, v6, v6}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
     iget-object v9, p0, Lcom/bossalien/racer01/ModMenu;->resourcePanel:Landroid/widget/LinearLayout;
     invoke-virtual {v0, v9, v10}, Landroid/app/Activity;->addContentView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 

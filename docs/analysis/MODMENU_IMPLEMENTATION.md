@@ -122,6 +122,34 @@ more issues were fixed:
   not opened over a crew/narrative cutscene screen.
 - added final-screen and XP database log lines for diagnostics.
 
+### v16 fixes (panel follows MOD button reliably)
+
+v15 moved the button but the panel stayed at its original top-left position.
+The drag path updates the button with `setX`/`setY` before calling the panel
+position helper; `onTouch` catches `Throwable` and logs `touch handling failed`,
+so an exception in the helper leaves the button moved while the panel remains
+fixed. v15 used a `MarginLayoutParams` cast, `setLayoutParams`, `Math.round`, and
+an explicit measure pass inside that helper.
+
+v16 removes that fragile path:
+
+- the main and Resource Manager panels are created with zero layout margins, so
+  their layout origin is stable at `(0,0)`;
+- panels are positioned directly with `View.setX`/`View.setY` using the button's
+  absolute X and its bottom + `4dp`;
+- width uses `getWidth()` then the layout-param width (no cast), with height
+  measured only for a visible panel that has not been laid out yet;
+- `float-to-int` replaces `Math.round` and both panels are still clamped to the
+  display bounds.
+
+### v16 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v16.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `5257cf309f2d0850bc846481a0396dc7e896d2c99bffa11c0a7a35a8804e08a0`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v15 fixes (menu pinned directly below the MOD button)
 
 The floating **MOD** button was draggable, but the main panel and Resource
