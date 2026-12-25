@@ -6,6 +6,7 @@ Usage: python3 scripts/verify_apk.py BASE_APK MOD_APK
 Allowed differences:
   - classes.dex replaced (must contain ModMenu)
   - lib/arm64-v8a/libmodmenu.so added (ELF)
+  - assets/modmenu/*.png game GUI elements added (PNG)
   - META-INF/* signature files changed/added/removed by signing
 
 Every other entry must keep identical bytes and compression method, including
@@ -37,6 +38,14 @@ def is_signature_entry(name: str) -> bool:
     )
 
 
+def is_gui_asset_entry(name: str) -> bool:
+    return (
+        name.startswith("assets/modmenu/")
+        and name.endswith(".png")
+        and "/" not in name[len("assets/modmenu/"):]
+    )
+
+
 def main() -> None:
     if len(sys.argv) != 3:
         raise SystemExit(__doc__)
@@ -47,7 +56,12 @@ def main() -> None:
 
         added = mod_names - base_names
         removed = base_names - mod_names
-        bad_added = {n for n in added if n not in ALLOWED_ADDED and not is_signature_entry(n)}
+        bad_added = {
+            n for n in added
+            if n not in ALLOWED_ADDED
+            and not is_gui_asset_entry(n)
+            and not is_signature_entry(n)
+        }
         bad_removed = {n for n in removed if not is_signature_entry(n)}
         if bad_added:
             raise SystemExit(f"unexpected added entries: {sorted(bad_added)}")
@@ -56,6 +70,13 @@ def main() -> None:
         for required in ALLOWED_ADDED:
             if required not in mod_names:
                 raise SystemExit(f"missing expected entry: {required}")
+
+        gui_assets = sorted(n for n in added if is_gui_asset_entry(n))
+        if not gui_assets:
+            raise SystemExit("missing assets/modmenu/*.png game GUI assets")
+        for name in gui_assets:
+            if not mod.read(name).startswith(b"\x89PNG\r\n\x1a\n"):
+                raise SystemExit(f"not a valid PNG: {name}")
 
         changed = []
         for name in sorted(base_names & mod_names):
@@ -97,12 +118,13 @@ def main() -> None:
         if base.read("classes.dex") == dex:
             raise SystemExit("classes.dex was not modified")
 
-        print("verified: only classes.dex changed and libmodmenu.so added")
+        print("verified: only classes.dex changed; libmodmenu.so and GUI assets added")
         print(f"  entries: {len(base_names)} -> {len(mod_names)}")
         print("  resources.arsc: ZIP_STORED, identical to base")
         print("  libil2cpp.so: identical to base")
         print(f"  classes.dex: {len(dex):,} bytes, ModMenu present")
         print(f"  libmodmenu.so: {len(so):,} bytes")
+        print(f"  game GUI assets: {len(gui_assets)} PNG files under assets/modmenu/")
 
 
 if __name__ == "__main__":

@@ -102,11 +102,23 @@ bash "$ROOT/scripts/build_dex.sh" "$WORK_DIR/smali" "$WORK_DIR/classes.dex" "$TO
 echo ">>> building libmodmenu.so"
 bash "$ROOT/scripts/build_lib.sh" "$WORK_DIR/libmodmenu.so"
 
+# 5b. Extract game GUI elements (textures/icons) from the supplied base APK
+echo ">>> extracting game GUI assets"
+GUI_DIR="$WORK_DIR/gui_assets"
+rm -rf "$GUI_DIR"
+python3 "$ROOT/scripts/extract_gui_assets.py" "$BASE_APK" "$GUI_DIR"
+
 # 6. Repack APK without touching unrelated entries
 echo ">>> repacking APK"
-python3 "$ROOT/scripts/repack_apk.py" "$BASE_APK" "$WORK_DIR/unsigned.apk" \
-  "classes.dex=$WORK_DIR/classes.dex" \
+REPACK_ARGS=(
+  "classes.dex=$WORK_DIR/classes.dex"
   "lib/arm64-v8a/libmodmenu.so=$WORK_DIR/libmodmenu.so"
+)
+for asset in "$GUI_DIR"/*.png; do
+  REPACK_ARGS+=("assets/modmenu/$(basename "$asset")=$asset")
+done
+python3 "$ROOT/scripts/repack_apk.py" "$BASE_APK" "$WORK_DIR/unsigned.apk" \
+  "${REPACK_ARGS[@]}"
 
 # 7. Sign and verify
 echo ">>> signing APK"

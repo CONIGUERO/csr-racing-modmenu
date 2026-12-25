@@ -1,6 +1,55 @@
-# CSR Racing 5.1.5 — Mod Menu Implementation (v6: wide browser-style Resource Manager)
+# CSR Racing 5.1.5 — Mod Menu Implementation (v7: in-game GUI skin)
 
-## v6 Resources redesign (current)
+## v7 Game GUI elements (current)
+
+The overlay now looks like part of CSR Racing by loading real textures extracted from
+the supplied base APK's Unity `assets/bin/Data` at build time. Nothing extracted is
+committed to the repo: `scripts/extract_gui_assets.py` reads the Texture2D objects
+using UnityPy, crops/processes them, and `build_modmenu.sh` repacks them into
+`assets/modmenu/*.png`. At runtime `ModMenu.smali` opens those assets via
+`AssetManager` → `BitmapFactory` → `BitmapDrawable`.
+
+Game GUI elements used:
+
+- **Panels:** dark steel 3-colour gradient with the game's silver border
+  (`makePanelBg`), plus the game's carbon-fibre `top-bar-2` texture tiled into a
+  `header_bar` strip at the top of both panels.
+- **Branding:** the CSR logo cropped from the game's `LogoAtlas` (`logo_csr`) in the
+  header; titles use the game-like condensed bold typeface (`sans-serif-condensed`)
+  and game palette (white/silver/gold on dark metal).
+- **Floating launcher:** the in-game yellow/orange bevel button
+  (`GUIFast_BigButtons`, with the `+` glyph cleaned off to leave the button plate)
+  as `mod_button` background with black condensed `MOD` text.
+- **Buttons / tabs:** primary actions and active tabs use the game's orange
+  `Bar_Energy` texture; secondary buttons and inactive tabs use the game's metallic
+  `Bar_Frame` texture; footer/row buttons get game gold/steel fallbacks.
+- **Toggles:** ON track uses `Bar_Energy`; OFF track uses `Bar_Frame`, with silver
+  circular thumbs instead of default Android checkboxes.
+- **Close button:** red X badge cropped from `GUIFast_SmallStuff_Tint` (`close_x`).
+- **Main feature icons:** actual game textures for each row — `fuelcost_blue`,
+  nitrous bottle from `all-upgrades-icon`, speedometer from `PlayerProfileAtlas`
+  (Auto Perfect Shift), `go_race_button` checkered arrow (Instant Win Race), and
+  recoloured `Pin_battle` silhouette (Fix Daily Battle).
+- **Resource Manager:** CARS/UPGRADES tabs get the game's car badge
+  (`PlayerProfileAtlas`) and wrench icon; car rows show the car badge and game
+  gold/steel owned-state cards; upgrade rows show the game's seven upgrade icons
+  cropped from `all-upgrades-icon` (Engine, Turbo, Intake, Nitrous, Body, Tires,
+  Transmission) with a game-styled gold `LVL n/5` badge and gold/steel buttons.
+- Status lines use the metallic `Bar_Frame` texture / silver text.
+- All existing flags, config persistence, drag behaviour, JNI hooks, resource
+  actions, tags, and click routing are unchanged.
+
+### v7 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (built from base APK)
+- `work/CSR-Racing-v5.1.5-ModMenu-v7.apk` (also copied to
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `5d543fbfb29cfc093b86e6b3ff2606c7397253c1c710f69481da879913b30d99`
+- Repack differences: `classes.dex` replaced, `lib/arm64-v8a/libmodmenu.so` added,
+  20 PNGs added under `assets/modmenu/`, signature entries updated. `resources.arsc`
+  stays `ZIP_STORED` and byte-identical; all other game entries unchanged.
+
+## v6 Resources redesign
 
 - **Wider Resource Manager:** panel width is now `min(screenWidth - 24dp, max(320dp, 72% screenWidth))`
   so the tab uses much more horizontal space while staying inside screen margins.
@@ -105,6 +154,7 @@ JNI methods exported by `libmodmenu.so` (match `ModMenu.smali`):
 ## Build / repack (repository pipeline)
 
 ```bash
+pip install -r requirements.txt                  # UnityPy + Pillow for GUI asset extraction
 ./scripts/setup_tools.sh                         # download smali/baksmali jars into tools/
 ./build_modmenu.sh /path/to/csr-racing-v5.1.5-freeiap.apk
 # -> dist/CSR-Racing-v5.1.5-ModMenu.apk (signed + verified)
@@ -112,9 +162,10 @@ JNI methods exported by `libmodmenu.so` (match `ModMenu.smali`):
 
 The pipeline accepts the base APK as an argument, decodes its `classes.dex`, installs
 `modmenu/ModMenu.smali`, patches `CSRPlayerActivity.onCreate`, assembles the new dex,
-builds `libmodmenu.so` from `modkit/`, repacks all unrelated APK entries verbatim, signs,
-and verifies the result. Set `KEYSTORE` / `KS_ALIAS` / `KS_PASS` / `KEY_PASS` to sign with
-a custom key, or let it create `build/debug.keystore` automatically.
+builds `libmodmenu.so` from `modkit/`, extracts the required game GUI textures into
+`assets/modmenu/*.png`, repacks all unrelated APK entries verbatim, signs, and verifies
+the result. Set `KEYSTORE` / `KS_ALIAS` / `KS_PASS` / `KEY_PASS` to sign with a custom
+key, or let it create `build/debug.keystore` automatically.
 
 ## Verification done
 

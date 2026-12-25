@@ -26,6 +26,10 @@ base APK  ──►  disassemble classes.dex
 - **Resource Manager** (`CARS` / `UPGRADES` tabs)
   - Give/revoke individual cars, `GIVE ALL`, `REVOKE ALL`, paging
   - Set individual upgrades to `MAX` / `0`, plus `MAX ALL` / `ZERO ALL` and all-cars actions
+- **Game-GUI skin** — built at runtime from the supplied base APK's own GUI elements:
+  carbon-fibre header strip, CSR logo, metallic `Bar_Frame` buttons/status bar,
+  orange `Bar_Energy` primary buttons/toggles, red X close badge, and the game's
+  fuel, nitrous, shift, win, daily-battle, car and upgrade icons
 - Draggable `MOD` launcher button and persisted menu settings
 
 All native hook addresses are specific to the **5.1.5 arm64-v8a build** (versionCode
@@ -37,7 +41,8 @@ game build requires updating the offsets in `modkit/modmenu.c` and the patch anc
 
 - Linux or Termux on Android
 - Java (OpenJDK 11+) with `keytool`
-- Python 3
+- Python 3 with `UnityPy` and `Pillow` (`pip install -r requirements.txt`) used to
+  extract the game's own GUI textures/icons from the base APK at build time
 - `clang` (or an Android NDK `clang`, passed via `CC=...`) that can link `-llog`
 - `apksigner` from Android build-tools
 - Network access on first run to download smali/baksmali jars into `tools/`
@@ -46,6 +51,7 @@ On Termux:
 
 ```bash
 pkg install openjdk-21 python clang apksigner
+pip install -r requirements.txt
 ```
 
 ## Quick start
@@ -89,12 +95,14 @@ CC=/path/to/android-ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-
    `ModMenu.attach(activity)` call near the end of `CSRPlayerActivity.onCreate`.
 3. Assembles a new `classes.dex`.
 4. Compiles `modkit/modmenu.c` + `modkit/hook.c` into `libmodmenu.so`.
-5. Repacks the APK using `scripts/repack_apk.py`, preserving every unrelated entry's
+5. Extracts the required game GUI elements from the base APK's Unity assets with
+   `scripts/extract_gui_assets.py` and stages them as `assets/modmenu/*.png`.
+6. Repacks the APK using `scripts/repack_apk.py`, preserving every unrelated entry's
    compressed bytes and compression method (`resources.arsc` stays `ZIP_STORED`).
-6. Signs the APK with `apksigner`.
-7. Runs `scripts/verify_apk.py`, which checks that only `classes.dex` changed,
-   `libmodmenu.so` was added, signature entries changed, and `resources.arsc` /
-   `libil2cpp.so` / other game entries are identical to the base APK.
+7. Signs the APK with `apksigner`.
+8. Runs `scripts/verify_apk.py`, which checks that only `classes.dex` changed,
+   `libmodmenu.so` and `assets/modmenu/*.png` were added, signature entries changed,
+   and `resources.arsc` / `libil2cpp.so` / other game entries are identical to the base APK.
 
 ## Install
 
@@ -106,7 +114,8 @@ Make a backup/save copy before testing; all resource actions modify the active p
 
 ```text
 build_modmenu.sh                One-command base APK -> signed modded APK build
-modmenu/ModMenu.smali           Current v6 mod menu smali (JNI UI layer)
+requirements.txt                Python deps for game GUI texture extraction
+modmenu/ModMenu.smali           Current v7 game-GUI mod menu smali (JNI UI layer)
 modmenu/legacy/                 Earlier v1/v2/v4/v5 menu smali versions
 modmenu/tools/                  DexCheck / UnityDump Java inspection helpers
 modkit/                         Native modmenu.c, hook.c/h and test sources
@@ -114,6 +123,7 @@ scripts/setup_tools.sh          Downloads smali/baksmali jars into tools/
 scripts/apply_smali_patch.py    Installs ModMenu + patches CSRPlayerActivity
 scripts/build_dex.sh            Patches smali tree and assembles classes.dex
 scripts/build_lib.sh            Builds libmodmenu.so
+scripts/extract_gui_assets.py   Extracts game GUI elements from the supplied base APK
 scripts/repack_apk.py           Raw-copy APK repacker preserving compression
 scripts/verify_apk.py           Verifies modded APK differs only in allowed entries
 docs/CSR_REVERSING_REPORT.md    IL2CPP reversing / address reference report
@@ -126,7 +136,8 @@ toolchain jars go to `tools/`. All three directories are gitignored.
 ## Notes
 
 - No base APK, game assets, images, jars, `.dex`, `.so`, `.class`, or keystore files
-  are included in this repository.
+  are included in this repository. The game GUI PNGs used by the mod menu are extracted
+  from your supplied base APK into `assets/modmenu/` during the build.
 - `docs/` records the reversing process and exact hook/patch offsets for the 5.1.5
   arm64-v8a build.
 - Use only with a base APK you are legally entitled to modify.
