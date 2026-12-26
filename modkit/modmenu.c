@@ -4,11 +4,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <sys/syscall.h>
 #include <unistd.h>
 #include <pthread.h>
 #include <time.h>
 #include <errno.h>
+#include <fcntl.h>
 #include "hook.h"
 
 #define LOG_TAG "CSRModMenu"
@@ -101,24 +103,275 @@ static void apply_one_dyn(int idx, int enable) {
 /* Account+0x64 (SuperNitrous) is part of the saved Account object.  Writing
  * 999 into it and forgetting the previous value made the boost nitrous effect
  * stick forever after the toggle was turned off (and even after restarts).
- * Track the account we touched, remember its pre-mod value and restore it as
- * soon as the flag goes off.  999 without tracked state is residue from older
- * builds and is scrubbed back to 0. */
+ * Keep the pre-mod value in a small private sidecar in the app data directory
+ * so it survives an app exit while 999 is still saved in the account.  Track
+ * the account we touched, remember its pre-mod value and restore it as soon
+ * as the flag goes off.  A persisted 999 with no valid sidecar is residue from
+ * older builds and is scrubbed back to 0 when the flag is off. */
+#define NITRO_SIDECAR_NAME ".csr_modmenu_nitro_original"
+#define NITRO_SIDECAR_MAGIC 0x4e525343u /* "CSRN" */
+#define NITRO_SIDECAR_VERSION 1u
+#define NITRO_SIDECAR_SIZE 16u
+
+static char g_nitro_sidecar_path[512];
+static int g_nitro_sidecar_path_tried = 0;
+static int g_nitro_sidecar_path_valid = 0;
+
+static void nitro_put_u32(uint8_t *p, uint32_t v) {
+    p[0] = (uint8_t)(v & 0xffu);
+    p[1] = (uint8_t)((v >> 8) & 0xffu);
+    p[2] = (uint8_t)((v >> 16) & 0xffu);
+    p[3] = (uint8_t)((v >> 24) & 0xffu);
+}
+
+static uint32_t nitro_get_u32(const uint8_t *p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+           ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static uint32_t nitro_sidecar_checksum(const uint8_t *data, size_t len) {
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < len; i++) {
+        h ^= data[i];
+        h *= 16777619u;
+    }
+    return h;
+}
+
+static int nitro_pkg_name_ok(const char *s, size_t len) {
+    if (len == 0 || len > 200 || s[0] == '.') return 0;
+    int prev_dot = 0;
+    for (size_t i = 0; i < len; i++) {
+        char c = s[i];
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+            (c >= '0' && c <= '9') || c == '_') {
+            prev_dot = 0;
+        } else if (c == '.') {
+            if (prev_dot) return 0;
+            prev_dot = 1;
+        } else {
+            return 0;
+        }
+    }
+    return !prev_dot;
+}
+
+/* Resolve the app-private sidecar path once from /proc/self/cmdline's first
+ * argument (package name, optionally followed by ":process").  Failure simply
+ * leaves persistence unavailable and callers fall back to in-memory state. */
+static int nitro_get_sidecar_path(char *out, size_t out_sz) {
+    if (!g_nitro_sidecar_path_tried) {
+        g_nitro_sidecar_path_tried = 1;
+        char cmd[256];
+        int fd = open("/proc/self/cmdline", O_RDONLY | O_CLOEXEC);
+        if (fd >= 0) {
+            ssize_t n;
+            do {
+                n = read(fd, cmd, sizeof(cmd) - 1);
+            } while (n < 0 && errno == EINTR);
+            close(fd);
+            if (n > 0) {
+                cmd[n] = '\0';
+                size_t len = 0;
+                while (len < (size_t)n && cmd[len] != '\0' && cmd[len] != ':')
+                    len++;
+                if (nitro_pkg_name_ok(cmd, len)) {
+                    char pkg[201];
+                    char dir[512];
+                    memcpy(pkg, cmd, len);
+                    pkg[len] = '\0';
+                    const char *roots[] = { "/data/data", "/data/user/0" };
+                    for (size_t i = 0; i < sizeof(roots) / sizeof(roots[0]); i++) {
+                        struct stat st;
+                        int dn = snprintf(dir, sizeof(dir), "%s/%s/files",
+                                          roots[i], pkg);
+                        if (dn <= 0 || (size_t)dn >= sizeof(dir)) continue;
+                        if (stat(dir, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
+                        int pn = snprintf(g_nitro_sidecar_path,
+                                          sizeof(g_nitro_sidecar_path),
+                                          "%s/%s", dir, NITRO_SIDECAR_NAME);
+                        if (pn > 0 && (size_t)pn < sizeof(g_nitro_sidecar_path)) {
+                            g_nitro_sidecar_path_valid = 1;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (!g_nitro_sidecar_path_valid) return 0;
+    size_t len = strlen(g_nitro_sidecar_path);
+    if (len + 1 > out_sz) return 0;
+    memcpy(out, g_nitro_sidecar_path, len + 1);
+    return 1;
+}
+
+static int nitro_sidecar_write_path(const char *path, int32_t value) {
+    uint8_t buf[NITRO_SIDECAR_SIZE];
+    nitro_put_u32(buf, NITRO_SIDECAR_MAGIC);
+    nitro_put_u32(buf + 4, NITRO_SIDECAR_VERSION);
+    nitro_put_u32(buf + 8, (uint32_t)value);
+    nitro_put_u32(buf + 12, nitro_sidecar_checksum(buf, 12));
+
+    char tmp[560];
+    int tn = snprintf(tmp, sizeof(tmp), "%s.tmp.%ld", path, (long)getpid());
+    if (tn <= 0 || (size_t)tn >= sizeof(tmp)) return 0;
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    if (fd < 0) return 0;
+
+    size_t off = 0;
+    int ok = 1;
+    while (off < sizeof(buf)) {
+        ssize_t n = write(fd, buf + off, sizeof(buf) - off);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            ok = 0;
+            break;
+        }
+        if (n == 0) {
+            ok = 0;
+            break;
+        }
+        off += (size_t)n;
+    }
+    if (ok && fsync(fd) != 0) ok = 0;
+    if (close(fd) != 0) ok = 0;
+    if (!ok) {
+        unlink(tmp);
+        return 0;
+    }
+    if (rename(tmp, path) != 0) {
+        unlink(tmp);
+        return 0;
+    }
+    return 1;
+}
+
+static int nitro_sidecar_read_path(const char *path, int32_t *out) {
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return 0;
+    struct stat st;
+    uint8_t buf[NITRO_SIDECAR_SIZE];
+    int ok = 0;
+    if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode) &&
+        st.st_size == (off_t)NITRO_SIDECAR_SIZE) {
+        size_t off = 0;
+        while (off < sizeof(buf)) {
+            ssize_t n = read(fd, buf + off, sizeof(buf) - off);
+            if (n < 0) {
+                if (errno == EINTR) continue;
+                break;
+            }
+            if (n == 0) break;
+            off += (size_t)n;
+        }
+        if (off == sizeof(buf) &&
+            nitro_get_u32(buf) == NITRO_SIDECAR_MAGIC &&
+            nitro_get_u32(buf + 4) == NITRO_SIDECAR_VERSION &&
+            nitro_get_u32(buf + 12) == nitro_sidecar_checksum(buf, 12)) {
+            *out = (int32_t)nitro_get_u32(buf + 8);
+            ok = 1;
+        }
+    }
+    close(fd);
+    return ok;
+}
+
+static int nitro_sidecar_write(int32_t value) {
+    char path[512];
+    if (!nitro_get_sidecar_path(path, sizeof(path))) return 0;
+    return nitro_sidecar_write_path(path, value);
+}
+
+static int nitro_sidecar_read(int32_t *out) {
+    char path[512];
+    if (!nitro_get_sidecar_path(path, sizeof(path))) return 0;
+    return nitro_sidecar_read_path(path, out);
+}
+
+static void nitro_sidecar_clear(void) {
+    char path[512];
+    if (!nitro_get_sidecar_path(path, sizeof(path))) return;
+    if (unlink(path) != 0 && errno != ENOENT)
+        LOGE("nitro sidecar unlink failed: %d", errno);
+}
+
 static pthread_mutex_t g_nitro_mu = PTHREAD_MUTEX_INITIALIZER;
 static void *g_nitro_acct = NULL;
 static int32_t g_nitro_original = 0;
 static int g_nitro_have_original = 0;
+/* Accounts whose legitimate 999 was restored while the flag was off, so the
+ * untracked residue scrub does not immediately zero it on the next touch. */
+#define NITRO_KEEP999_SLOTS 4
+static void *g_nitro_keep999[NITRO_KEEP999_SLOTS];
+
+static int nitro_keep999_has_locked(void *acct) {
+    for (int i = 0; i < NITRO_KEEP999_SLOTS; i++)
+        if (g_nitro_keep999[i] == acct) return 1;
+    return 0;
+}
+
+static void nitro_keep999_add_locked(void *acct) {
+    if (!acct || nitro_keep999_has_locked(acct)) return;
+    for (int i = NITRO_KEEP999_SLOTS - 1; i > 0; i--)
+        g_nitro_keep999[i] = g_nitro_keep999[i - 1];
+    g_nitro_keep999[0] = acct;
+}
+
+static void nitro_keep999_remove_locked(void *acct) {
+    for (int i = 0; i < NITRO_KEEP999_SLOTS; i++) {
+        if (g_nitro_keep999[i] == acct) {
+            for (int j = i; j + 1 < NITRO_KEEP999_SLOTS; j++)
+                g_nitro_keep999[j] = g_nitro_keep999[j + 1];
+            g_nitro_keep999[NITRO_KEEP999_SLOTS - 1] = NULL;
+            return;
+        }
+    }
+}
 
 static void nitro_restore_locked(void) {
     if (g_nitro_acct) {
         volatile int32_t *slot =
             (volatile int32_t *)((char *)g_nitro_acct + 0x64);
-        if (*slot == 999)
-            *slot = g_nitro_have_original ? g_nitro_original : 0;
+        if (*slot == 999) {
+            int32_t orig = g_nitro_have_original ? g_nitro_original : 0;
+            *slot = orig;
+            if (orig == 999)
+                nitro_keep999_add_locked(g_nitro_acct);
+        }
+        nitro_sidecar_clear();
     }
     g_nitro_acct = NULL;
     g_nitro_original = 0;
     g_nitro_have_original = 0;
+}
+
+/* g_nitro_mu held. Capture the pre-mod value and persist it before the caller
+ * writes 999. On persistence failure keep previous in-memory behavior. */
+static void nitro_capture_locked(void *acct, volatile int32_t *slot) {
+    int32_t raw = *slot;
+    int32_t orig = raw;
+    nitro_keep999_remove_locked(acct);
+    if (raw == 999) {
+        int32_t saved = 0;
+        if (nitro_sidecar_read(&saved)) {
+            /* Restart with flag on: sidecar holds the real pre-mod value. */
+            orig = saved;
+        } else if (nitro_sidecar_write(raw)) {
+            /* Ambiguous without a sidecar; record 999 so toggle off restores
+             * a legitimate 999 instead of zeroing it. */
+            orig = raw;
+        } else {
+            orig = 0;
+        }
+    } else {
+        /* Best effort before 999 is written; failure still tracks in memory. */
+        (void)nitro_sidecar_write(raw);
+        orig = raw;
+    }
+    g_nitro_acct = acct;
+    g_nitro_original = orig;
+    g_nitro_have_original = 1;
 }
 
 static void nitro_sync_flag_state(int enable) {
@@ -135,18 +388,27 @@ static void nitro_touch_account(void *acct) {
         if (g_nitro_acct != acct) {
             if (g_nitro_acct)
                 nitro_restore_locked();
-            g_nitro_acct = acct;
-            /* 999 cannot be distinguished from residue of an older build;
-             * treat it as contaminated instead of preserving it as "original". */
-            g_nitro_original = (*slot == 999) ? 0 : *slot;
-            g_nitro_have_original = 1;
+            nitro_capture_locked(acct, slot);
         }
         if (*slot != 999)
             *slot = 999;
     } else if (g_nitro_acct == acct) {
         nitro_restore_locked();
     } else if (*slot == 999) {
-        *slot = 0; /* scrub residue left by older builds */
+        if (!nitro_keep999_has_locked(acct)) {
+            int32_t saved = 0;
+            if (nitro_sidecar_read(&saved)) {
+                *slot = saved;
+                nitro_sidecar_clear();
+                if (saved == 999)
+                    nitro_keep999_add_locked(acct);
+            } else {
+                *slot = 0; /* legacy residue with no valid sidecar */
+                nitro_sidecar_clear();
+            }
+        }
+    } else {
+        nitro_keep999_remove_locked(acct);
     }
     pthread_mutex_unlock(&g_nitro_mu);
 }
