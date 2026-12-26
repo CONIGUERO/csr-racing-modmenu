@@ -3701,15 +3701,15 @@
     .locals 2
 
     iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->statusView:Landroid/widget/TextView;
-    if-nez v0, :ret
+    if-eqz v0, :ret
 
-    if-nez p1, :ok
+    if-eqz p1, :ok
 
     const/4 v1, -0x1
-    if-ne p1, v1, :no_event
+    if-eq p1, v1, :no_event
 
     const/4 v1, -0x4
-    if-ne p1, v1, :busy
+    if-eq p1, v1, :busy
 
     const-string v1, "Instant Progress: event data unavailable"
     goto :set_text
