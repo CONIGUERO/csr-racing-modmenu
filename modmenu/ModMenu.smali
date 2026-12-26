@@ -1482,7 +1482,7 @@
 .end method
 
 
-.method private getButtonChunk(I)[B
+.method private static getButtonChunk(I)[B
     .locals 1
 
     packed-switch p0, :pswitch_data_0
@@ -1607,7 +1607,7 @@
     .locals 5
 
     const/4 v0, 0x0
-    invoke-direct {p0, v0}, Lcom/bossalien/racer01/ModMenu;->getButtonChunk(I)[B
+    invoke-static {v0}, Lcom/bossalien/racer01/ModMenu;->getButtonChunk(I)[B
     move-result-object v0
 
     const-string v1, "btn_black_normal"
@@ -1627,7 +1627,7 @@
     .locals 5
 
     const/4 v0, 0x1
-    invoke-direct {p0, v0}, Lcom/bossalien/racer01/ModMenu;->getButtonChunk(I)[B
+    invoke-static {v0}, Lcom/bossalien/racer01/ModMenu;->getButtonChunk(I)[B
     move-result-object v0
 
     const-string v1, "btn_black_pressed"
@@ -1647,7 +1647,7 @@
     .locals 5
 
     const/4 v0, 0x2
-    invoke-direct {p0, v0}, Lcom/bossalien/racer01/ModMenu;->getButtonChunk(I)[B
+    invoke-static {v0}, Lcom/bossalien/racer01/ModMenu;->getButtonChunk(I)[B
     move-result-object v0
 
     const-string v1, "btn_blue_normal"
@@ -1667,7 +1667,7 @@
     .locals 5
 
     const/4 v0, 0x3
-    invoke-direct {p0, v0}, Lcom/bossalien/racer01/ModMenu;->getButtonChunk(I)[B
+    invoke-static {v0}, Lcom/bossalien/racer01/ModMenu;->getButtonChunk(I)[B
     move-result-object v0
 
     const-string v1, "btn_blue_pressed"

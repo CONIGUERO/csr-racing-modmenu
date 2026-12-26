@@ -122,6 +122,26 @@ more issues were fixed:
   not opened over a crew/narrative cutscene screen.
 - added final-screen and XP database log lines for diagnostics.
 
+### v24 fixes (startup VerifyError in getButtonChunk)
+
+v23 still crashed in `CSRPlayerActivity.onCreate` with:
+
+    java.lang.VerifyError: ... getButtonChunk(int) failed to verify:
+    register v1 has type Reference: ModMenu but expected Integer
+
+`getButtonChunk(int)` had been declared as an instance method, so its
+`packed-switch p0` was switching on `this` instead of the chunk index.
+v24 makes the method `private static` and updates its four factory call
+sites to `invoke-static` with the index register.
+
+### v24 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v24.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `8fcca6fcdc9939e84bbc321c315dbb4161618abd21a39fc6a4285a2176155b0b`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v23 fixes (startup VerifyError in NinePatch button loader)
 
 v22 crashed in `CSRPlayerActivity.onCreate` while verifying `ModMenu` because
