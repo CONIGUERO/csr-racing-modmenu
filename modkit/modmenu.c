@@ -1287,8 +1287,9 @@ static int hook_spend_fuel(void *self, int amount) {
         *(void **)((char *)self + 0x18)) {
         return 1;
     }
-    if (!orig_spend_fuel) return 0;
-    return orig_spend_fuel(self, amount);
+    int (*orig)(void *, int) = __atomic_load_n(&orig_spend_fuel, __ATOMIC_ACQUIRE);
+    if (!orig) return 0;
+    return orig(self, amount);
 }
 
 /* FuelManager.CurrentMaxFuel (0x8286fc) dereferences the IAP/currency
@@ -1324,8 +1325,9 @@ static int fuel_max_fuel_safe(void *profile) {
 static int (*volatile orig_get_fuel)(void *);
 
 static int hook_get_fuel(void *self) {
-    if (!orig_get_fuel) return 0;
-    int r = orig_get_fuel(self);
+    int (*orig)(void *) = __atomic_load_n(&orig_get_fuel, __ATOMIC_ACQUIRE);
+    if (!orig) return 0;
+    int r = orig(self);
     if (flag_on(FLAG_INFINITE_FUEL) && self) {
         int max = fuel_max_fuel_safe(self);
         if (max > 0) return max;
@@ -1337,8 +1339,9 @@ static int hook_get_fuel(void *self) {
 static void *(*volatile orig_get_account)(void *);
 
 static void *hook_get_account(void *self) {
-    if (!orig_get_account) return NULL;
-    void *acct = orig_get_account(self);
+    void *(*orig)(void *) = __atomic_load_n(&orig_get_account, __ATOMIC_ACQUIRE);
+    if (!orig) return NULL;
+    void *acct = orig(self);
     if (acct) {
         /* Account +0x64 = SuperNitrous. Do NOT touch +0x5c Gold/+0x60 Cash.
          * nitro_touch_account() applies/restores the override and keeps the
@@ -1352,8 +1355,9 @@ static int (*volatile orig_get_boost_used)(void *);
 
 static int hook_get_boost_used(void *self) {
     if (flag_on(FLAG_SUPER_NITROUS)) return 0;
-    if (!orig_get_boost_used) return 0;
-    return orig_get_boost_used(self);
+    int (*orig)(void *) = __atomic_load_n(&orig_get_boost_used, __ATOMIC_ACQUIRE);
+    if (!orig) return 0;
+    return orig(self);
 }
 
 /* --- Auto perfect shift -------------------------------------------- */
@@ -1375,8 +1379,9 @@ static uintptr_t get_local_human_car(uintptr_t base) {
 static void (*volatile orig_calc_rating)(void *);
 
 static void hook_calc_rating(void *gcl) {
-    if (!orig_calc_rating) return;
-    orig_calc_rating(gcl);
+    void (*orig)(void *) = __atomic_load_n(&orig_calc_rating, __ATOMIC_ACQUIRE);
+    if (!orig) return;
+    orig(gcl);
     if (!flag_on(FLAG_AUTO_SHIFT) || !gcl) return;
 
     char *g = (char *)gcl;
@@ -1420,7 +1425,8 @@ static void (*volatile orig_event_pane_selected)(void *, void *);
 static void hook_event_pane_selected(void *pane, void *event) {
     if (event)
         __atomic_store_n(&g_instant_selected_event, event, __ATOMIC_RELEASE);
-    if (orig_event_pane_selected) orig_event_pane_selected(pane, event);
+    void (*orig)(void *, void *) = __atomic_load_n(&orig_event_pane_selected, __ATOMIC_ACQUIRE);
+    if (orig) orig(pane, event);
 }
 
 static void (*volatile orig_map_activate)(void *, int);
@@ -1430,7 +1436,8 @@ static void hook_map_activate(void *self, int already_on_stack) {
         __atomic_store_n(&g_instant_map_screen, self, __ATOMIC_RELEASE);
         __atomic_store_n(&g_instant_map_active, 1, __ATOMIC_RELEASE);
     }
-    if (orig_map_activate) orig_map_activate(self, already_on_stack);
+    void (*orig)(void *, int) = __atomic_load_n(&orig_map_activate, __ATOMIC_ACQUIRE);
+    if (orig) orig(self, already_on_stack);
 }
 
 static void (*volatile orig_map_deactivate)(void *);
@@ -1439,7 +1446,8 @@ static void hook_map_deactivate(void *self) {
     void *tracked = __atomic_load_n(&g_instant_map_screen, __ATOMIC_ACQUIRE);
     if (!tracked || self == tracked)
         __atomic_store_n(&g_instant_map_active, 0, __ATOMIC_RELEASE);
-    if (orig_map_deactivate) orig_map_deactivate(self);
+    void (*orig)(void *) = __atomic_load_n(&orig_map_deactivate, __ATOMIC_ACQUIRE);
+    if (orig) orig(self);
 }
 
 static void (*volatile orig_map_event_selected)(void *, void *, int);
@@ -1448,14 +1456,16 @@ static void hook_map_event_selected(void *self, void *event, int is_auto_select)
     if (self) __atomic_store_n(&g_instant_map_screen, self, __ATOMIC_RELEASE);
     if (event) __atomic_store_n(&g_instant_selected_event, event, __ATOMIC_RELEASE);
     __atomic_store_n(&g_instant_map_active, 1, __ATOMIC_RELEASE);
-    if (orig_map_event_selected) orig_map_event_selected(self, event, is_auto_select);
+    void (*orig)(void *, void *, int) = __atomic_load_n(&orig_map_event_selected, __ATOMIC_ACQUIRE);
+    if (orig) orig(self, event, is_auto_select);
 }
 
 /* --- Deferred My Cars list refresh -------------------------------- */
 static void (*volatile orig_car_select_update)(void *);
 
 static void hook_car_select_update(void *self) {
-    if (orig_car_select_update) orig_car_select_update(self);
+    void (*orig)(void *) = __atomic_load_n(&orig_car_select_update, __ATOMIC_ACQUIRE);
+    if (orig) orig(self);
     if (self && __atomic_exchange_n(&g_refresh_car_select, 0, __ATOMIC_ACQ_REL))
         rm_rebuild_car_select_screen(self);
 }
@@ -1470,7 +1480,8 @@ static float hook_get_delta_time(void) {
     }
     if (__atomic_load_n(&g_has_pending, __ATOMIC_ACQUIRE))
         drain_commands();
-    if (orig_delta_time) return orig_delta_time();
+    float (*orig)(void) = __atomic_load_n(&orig_delta_time, __ATOMIC_ACQUIRE);
+    if (orig) return orig();
     return 0.0f;
 }
 
