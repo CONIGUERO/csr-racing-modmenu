@@ -2,6 +2,11 @@
 
 Output: `work/modmenu/ModMenu_v2.smali` (new file; original `work/modmenu/ModMenu.smali` untouched).
 
+> **Current source:** This is a historical v2 design note using `work/` scratch paths.
+> The current mod menu UI is maintained as Java source at
+> `modmenu/src/com/bossalien/racer01/ModMenu.java` (nested `LangListener` ->
+> `ModMenu$LangListener`); edit that file and rebuild with `./build_modmenu.sh`.
+
 ## Class structure
 
 `com.bossalien.racer01.ModMenu` still extends `Object` and implements

@@ -8,7 +8,9 @@
 > initialized with `CLOCK_MONOTONIC` (`pthread_condattr_setclock`), deadlines use
 > `clock_gettime(CLOCK_MONOTONIC, ...)`, and dispatcher timeout/failure codes
 > (-10..-15) are disjoint from action results (-1..-4). Earlier sections below
-> are the original design notes that led to this final implementation.
+> are the original design notes that led to this final implementation. The
+> Android-side UI that invokes these JNI actions is maintained as Java source at
+> `modmenu/src/com/bossalien/racer01/ModMenu.java`.
 
 ## 1. Existing hook mechanism constraints (`work/modkit/hook.c`)
 

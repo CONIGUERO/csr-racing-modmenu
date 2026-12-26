@@ -9,7 +9,8 @@ Bring your own copy of the base APK and the build script patches it with the men
 
 ```text
 base APK  ──►  disassemble classes.dex
-          ──►  install ModMenu + LangListener smali; patch activity/notification client
+          ──►  compile ModMenu.java (javac → d8 → baksmali)
+          ──►  install generated ModMenu + LangListener smali; patch activity/notification client
           ──►  assemble patched classes.dex
           ──►  build lib/arm64-v8a/libmodmenu.so
           ──►  repack APK (all unrelated entries copied byte-for-byte)
@@ -48,17 +49,22 @@ game build requires updating the offsets in `modkit/modmenu.c` and the patch anc
 ## Requirements
 
 - Linux or Termux on Android
-- Java (OpenJDK 11+) with `keytool`
+- JDK (OpenJDK 11+) with `javac` and `keytool`
+- `d8` from Android build-tools, or the Termux `d8` package (`D8` env override for
+  a custom path)
+- `android.jar` platform 35 (auto-downloaded by `scripts/setup_tools.sh` to
+  `tools/android.jar`; `ANDROID_JAR` env override)
 - Python 3 with `UnityPy` and `Pillow` (`pip install -r requirements.txt`) used to
   extract the game's own GUI textures/icons from the base APK at build time
 - `clang` (or an Android NDK `clang`, passed via `CC=...`) that can link `-llog`
 - `apksigner` from Android build-tools
-- Network access on first run to download smali/baksmali jars into `tools/`
+- Network access on first run to download smali/baksmali jars and `android.jar`
+  into `tools/`
 
 On Termux:
 
 ```bash
-pkg install openjdk-21 python clang apksigner
+pkg install openjdk-21 python clang apksigner d8
 pip install -r requirements.txt
 ```
 
@@ -98,24 +104,40 @@ CC=/path/to/android-ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-
   ./build_modmenu.sh /path/to/base.apk
 ```
 
+`ANDROID_JAR` selects the compile-time Android platform jar (default
+`tools/android.jar`, downloaded by `scripts/setup_tools.sh`), and `D8` selects
+the d8 executable (default `d8` on `PATH`):
+
+```bash
+ANDROID_JAR=/path/to/android-sdk/platforms/android-35/android.jar \
+D8=/path/to/android-sdk/build-tools/35.0.0/d8 \
+  ./build_modmenu.sh /path/to/base.apk
+```
+
 ## What the build does
 
 1. Extracts `classes.dex` from the supplied base APK and disassembles it with baksmali.
-2. Runs `scripts/apply_smali_patch.py`, which installs
-   `modmenu/ModMenu.smali` and `modmenu/ModMenu$LangListener.smali` into
+2. Compiles the mod menu Java 8 source of truth,
+   `modmenu/src/com/bossalien/racer01/ModMenu.java` (its nested `LangListener`
+   compiles to `ModMenu$LangListener`), with `javac` against `android.jar`
+   (platform 35), converts the generated classes to a dex with
+   `d8 --min-api 21`, and disassembles that dex to smali intermediates with
+   baksmali.
+3. Runs `scripts/apply_smali_patch.py` (which now only patches the base APK smali
+   tree), stages the generated `ModMenu` and `ModMenu$LangListener` smali into
    `com/bossalien/racer01/`, adds the `ModMenu.attach(activity)` call near the
-   end of `CSRPlayerActivity.onCreate`, patches `CSRPlayerActivity.getLanguages(I)`
-   to honor the mod's persisted language override, and shortens three
-   synchronous 500 ms notification-service IPC waits in `l.smali` to 50 ms to
-   avoid dialogue/cutscene UI stalls.
-3. Assembles a new `classes.dex`.
-4. Compiles `modkit/modmenu.c` + `modkit/hook.c` into `libmodmenu.so`.
-5. Extracts the required game GUI elements from the base APK's Unity assets with
+   end of `CSRPlayerActivity.onCreate`, patches
+   `CSRPlayerActivity.getLanguages(I)` to honor the mod's persisted language
+   override, and shortens three synchronous 500 ms notification-service IPC waits
+   in `l.smali` to 50 ms to avoid dialogue/cutscene UI stalls.
+4. Assembles a new `classes.dex`.
+5. Compiles `modkit/modmenu.c` + `modkit/hook.c` into `libmodmenu.so`.
+6. Extracts the required game GUI elements from the base APK's Unity assets with
    `scripts/extract_gui_assets.py` and stages them as `assets/modmenu/*.png`.
-6. Repacks the APK using `scripts/repack_apk.py`, preserving every unrelated entry's
+7. Repacks the APK using `scripts/repack_apk.py`, preserving every unrelated entry's
    compressed bytes and compression method (`resources.arsc` stays `ZIP_STORED`).
-7. Signs the APK with `apksigner`.
-8. Runs `scripts/verify_apk.py`, which checks that only `classes.dex` changed,
+8. Signs the APK with `apksigner`.
+9. Runs `scripts/verify_apk.py`, which checks that only `classes.dex` changed,
    `libmodmenu.so` and `assets/modmenu/*.png` were added, signature entries changed,
    and `resources.arsc` / `libil2cpp.so` / other game entries are identical to the base APK.
 
@@ -130,14 +152,13 @@ Make a backup/save copy before testing; all resource actions modify the active p
 ```text
 build_modmenu.sh                One-command base APK -> signed modded APK build
 requirements.txt                Python deps for game GUI texture extraction
-modmenu/ModMenu.smali           Current v33 game-GUI mod menu smali (JNI UI layer)
-modmenu/ModMenu$LangListener.smali  SET LANGUAGE dialog listener installed alongside ModMenu.smali
+modmenu/src/com/bossalien/racer01/ModMenu.java  Current game-GUI mod menu Java source (source of truth; nested LangListener -> ModMenu$LangListener)
 modmenu/legacy/                 Earlier v1/v2/v4/v5 menu smali versions
 modmenu/tools/                  DexCheck / UnityDump Java inspection helpers
 modkit/                         Native modmenu.c, hook.c/h and test sources
-scripts/setup_tools.sh          Downloads smali/baksmali jars into tools/
-scripts/apply_smali_patch.py    Installs ModMenu + language listener; patches activity and notification timeouts
-scripts/build_dex.sh            Patches smali tree and assembles classes.dex
+scripts/setup_tools.sh          Downloads smali/baksmali jars and android.jar into tools/
+scripts/apply_smali_patch.py    Patches base APK smali only (activity attach/language override/notification timeouts)
+scripts/build_dex.sh            Compiles ModMenu.java, patches smali tree and assembles classes.dex
 scripts/build_lib.sh            Builds libmodmenu.so
 scripts/extract_gui_assets.py   Extracts game GUI elements from the supplied base APK
 scripts/repack_apk.py           Raw-copy APK repacker preserving compression
@@ -146,14 +167,21 @@ docs/CSR_REVERSING_REPORT.md    IL2CPP reversing / address reference report
 docs/analysis/                  Mod menu, resource manager, UI and native analysis notes
 ```
 
+The Java source is the source of truth; the generated smali intermediates
+(`javac` -> `d8` -> `baksmali`) are build outputs under `build/`, not committed.
 Build intermediates go to `build/`; signed output goes to `dist/`; downloaded
-toolchain jars go to `tools/`. All three directories are gitignored.
+toolchain jars and `android.jar` go to `tools/`. All three directories are
+gitignored.
 
 ## Notes
 
 - No base APK, game assets, images, jars, `.dex`, `.so`, `.class`, or keystore files
   are included in this repository. The game GUI PNGs used by the mod menu are extracted
-  from your supplied base APK into `assets/modmenu/` during the build.
+  from your supplied base APK into `assets/modmenu/` during the build, and
+  `tools/android.jar` is downloaded by `scripts/setup_tools.sh`.
+- The mod menu UI is edited in `modmenu/src/com/bossalien/racer01/ModMenu.java`
+  (nested `LangListener` compiles to `ModMenu$LangListener`); the old hand-written
+  `ModMenu.smali` / `ModMenu$LangListener.smali` files are no longer part of the repo.
 - `docs/` records the reversing process and exact hook/patch offsets for the 5.1.5
   arm64-v8a build.
 - Use only with a base APK you are legally entitled to modify.

@@ -1,13 +1,15 @@
-# CSR Racing 5.1.5 — Mod Menu Implementation (latest: v33)
+# CSR Racing 5.1.5 — Mod Menu Implementation (latest: v34)
 
-> **Where to start:** The latest build is **v33** (floating MOD button uses the
-> black game button skin). Version history below is ordered chronologically from
-> **v2 (oldest)** to **v33 (newest)**; where recorded, each version's artifacts
-> follow its changes. (v3/v4 fix notes are in the **Startup crash fix** and
-> **Final artifacts (v4)** sections.) The detailed **v8 Instant Progress**
-> section describes the Instant Progress feature introduced in v8; v9–v33 record
-> the fixes and UI changes built on it. Reference sections (native hooks, build
-> pipeline, and verification) are at the end of the document.
+> **Where to start:** The latest build is **v34**, which ports the mod menu UI
+> from hand-written smali to Java source (`modmenu/src/com/bossalien/racer01/ModMenu.java`)
+> while preserving the v33 game-GUI skin and behavior. Version history below is
+> ordered chronologically from **v2 (oldest)** to **v34 (newest)**; where
+> recorded, each version's artifacts follow its changes. (v3/v4 fix notes are in
+> the **Startup crash fix** and **Final artifacts (v4)** sections.) The detailed
+> **v8 Instant Progress** section describes the Instant Progress feature
+> introduced in v8; v9–v34 record the fixes and UI changes built on it.
+> Reference sections (native hooks, build pipeline, and verification) are at the
+> end of the document and describe the current Java-source build flow.
 
 ## v2 corrections
 
@@ -982,10 +984,11 @@ in-game yellow/orange bevel plate (`mod_button`, cleaned from
   `btn_black_pressed` via `makeBlackButtonBg()`) already used by the main
   panel, Resource Manager, and config-screen buttons — and sets the `MOD`
   label to the matching light game text color (`-854536`).
-- Removed the now-unused `makeGoldGradient()` helper and the `mod_button`
-  asset extraction. The v33 build predated the later cleanup that also removed
-  the unused `bar_frame` and `energy_bar` assets, so the current extracted
-  asset set is 23 PNGs.
+- Removed the now-unused `mod_button` asset extraction. The v33 build predated
+  the later cleanup that also removed the unused `bar_frame` and `energy_bar`
+  assets, so the current extracted asset set is 23 PNGs. The unused
+  `makeGoldBg()` helper (and several other dead private helpers) remained in
+  the v33 smali and was actually removed in the v34 Java port.
 - Button size, padding, condensed typeface, letter spacing, elevation,
   drag/touch handling, and panel positioning are unchanged.
 
@@ -996,6 +999,52 @@ in-game yellow/orange bevel plate (`mod_button`, cleaned from
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
 - SHA-256: `afed4908d90f6b327016448686594710430bff2d1de2a4b4b71ced4adbdd1562`
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
+## v34 (ModMenu UI ported from Smali to Java)
+
+The mod menu UI is now maintained as Java source of truth at
+`modmenu/src/com/bossalien/racer01/ModMenu.java`. The nested `LangListener`
+class compiles to `ModMenu$LangListener`. The old hand-written
+`modmenu/ModMenu.smali` and `modmenu/ModMenu$LangListener.smali` files are
+removed from the repository.
+
+### Build flow
+
+- `build_modmenu.sh` / `scripts/build_dex.sh` compile the Java 8 source with
+  `javac` against `android.jar` (platform 35; downloaded by
+  `scripts/setup_tools.sh` to `tools/android.jar`, override with `ANDROID_JAR`).
+- `d8 --min-api 21` converts the compiled classes into a dex; `baksmali` then
+  converts the generated classes into smali intermediates.
+- Those generated smali classes are staged alongside the base APK's patched
+  smali tree and assembled into the final `classes.dex` by `smali`.
+- `scripts/apply_smali_patch.py` now only patches the base APK smali (the
+  `CSRPlayerActivity.onCreate` attach call, the `getLanguages(I)` language
+  override, and the notification-service IPC timeouts); it no longer installs
+  hand-written ModMenu smali files.
+- `d8` is a new build requirement: Termux `pkg install d8`, or Android
+  build-tools `d8` selected with the `D8` environment override.
+
+### Removed dead helpers
+
+The Java port removes the remaining unused private helpers from the old smali:
+`makeGoldBg`, `makeRoundBg`, `makeSteelGradient`, `makeTopGradientBg`,
+`makeTopRoundBgR`, and `callNativeSetNumber`. In particular, `makeGoldBg` was
+still present in the v33 smali and was not actually removed until this v34
+port.
+
+### Preserved behavior / API
+
+- Public/JNI surface and behavior are preserved: `attach`, all JNI `native*`
+  methods (including `nativeInstantProgress` and the declared
+  `nativeSetNumber`), config persistence and language override, the game-GUI
+  skins/assets, layout, click tags and routing, and all native hooks/patches
+  described below.
+
+### v34 artifacts
+
+- Built by the Java-source pipeline above to
+  `dist/CSR-Racing-v5.1.5-ModMenu.apk`; no APK SHA-256 is recorded here yet
+  (fill in after the final v34 build).
 
 ## Current native hooks / patches
 
@@ -1008,7 +1057,8 @@ in-game yellow/orange bevel plate (`mod_button`, cleaned from
 | Fix Daily Battle (flag 6) | Dynamic patch of `PlayerProfile.GetTimeUntilNextDailyBattle` `0x613e54`: `b 0x613f80` → `b 0x613f18` (clamp negative/clock-cheat return path). Restored when unchecked. |
 | Resource Manager actions (no flag) | Hooks `ScreenManager.LateUpdate` `0x70f0ec` as a once-per-frame main-thread boundary; JNI calls from Android UI thread enqueue mutex/condvar (`CLOCK_MONOTONIC`) commands drained after `LateUpdate` returns, wait up to 3s (re-entrant if already Unity thread). Action results (-1..-4) and dispatcher failures (-10..-15) use disjoint codes. Car enumeration uses `CarDatabase.GetAllCars 0x684524`, `GetCarNiceName 0x68d9fc`; grant uses `PlayerProfile.GiveCar 0x618ba0` after direct owned-list scan (no duplicate); revoke edits `CarsOwned`/`NewCars` lists directly (string compare), uses `ClearLastAcquiredCar 0x618b30`, `set_CurrentlySelectedCarDBKey 0x611f58`, `UpdateCurrentPhysicsSetup 0x61837c`, `CarInfoUI.SetCurrentCarIDKey 0x72f634`; upgrades read the `Dictionary<int,CarUpgradeStatus>` keys/values arrays directly (`dict+0x20` keys int array, `dict+0x28` values pointer array, array data at `+0x20`) rather than generic `get_Item`, so Max/Zero never throws on missing keys; reset/max `levelOwned +0x10`, `levelFitted +0x11`, `evoOwned +0x12` on every status value; all-cars PP recalculation uses `GetUpgradeSetupForCar 0x618124` + `CarStatsCalculator.CalculateStatsForHumanCarWithUpgradeSetup 0x836124` without mutating the persisted selected-car key; save via `PlayerProfileManager.RequestImmediateSaveActiveProfile 0x855d28`. |
 
-JNI methods exported by `libmodmenu.so` (match `ModMenu.smali`):
+JNI methods exported by `libmodmenu.so` (match
+`modmenu/src/com/bossalien/racer01/ModMenu.java`):
 `nativeInit`, `nativeSetFlag`, `nativeGetFlag`, `nativeSetNumber`,
 `nativeGetCarCount`, `nativeGetCarName`, `nativeIsCarOwned`, `nativeGiveCar`, `nativeRevokeCar`, `nativeGiveAllCars`, `nativeRevokeAllCars`,
 `nativeGetUpgradeCount`, `nativeGetUpgradeName`, `nativeGetUpgradeLevel`, `nativeSetUpgradeLevel`, `nativeGiveAllUpgrades`, `nativeRevokeAllUpgrades`, `nativeGiveAllCarsUpgrades`, `nativeRevokeAllCarsUpgrades`, `nativeGetSelectedCarName`, `nativeInstantProgress`.
@@ -1017,22 +1067,41 @@ JNI methods exported by `libmodmenu.so` (match `ModMenu.smali`):
 
 ```bash
 pip install -r requirements.txt                  # UnityPy + Pillow for GUI asset extraction
-./scripts/setup_tools.sh                         # download smali/baksmali jars into tools/
+pkg install d8                                   # Termux; or use Android build-tools d8 (D8=...)
+./scripts/setup_tools.sh                         # download smali/baksmali jars + tools/android.jar
 ./build_modmenu.sh /path/to/csr-racing-v5.1.5-freeiap.apk
 # -> dist/CSR-Racing-v5.1.5-ModMenu.apk (signed + verified)
 ```
 
-The pipeline accepts the base APK as an argument, decodes its `classes.dex`, installs
-`modmenu/ModMenu.smali`, patches `CSRPlayerActivity.onCreate`, assembles the new dex,
-builds `libmodmenu.so` from `modkit/`, extracts the required game GUI textures into
-`assets/modmenu/*.png`, repacks all unrelated APK entries verbatim, signs, and verifies
-the result. Set `KEYSTORE` / `KS_ALIAS` / `KS_PASS` / `KEY_PASS` to sign with a custom
-key, or let it create `build/debug.keystore` automatically.
+The pipeline accepts the base APK as an argument, decodes its `classes.dex`, and
+compiles the Java source `modmenu/src/com/bossalien/racer01/ModMenu.java`
+(Java 8, nested `LangListener` -> `ModMenu$LangListener`) with `javac` against
+`android.jar` (platform 35; `ANDROID_JAR` override), `d8 --min-api 21` (using
+`D8` override if set), and `baksmali` to produce smali intermediates. It stages
+those generated classes into the decoded smali tree, applies the base-APK-only
+patches in `scripts/apply_smali_patch.py` (activity attach call, language
+override, notification timeouts), assembles the new dex, builds
+`libmodmenu.so` from `modkit/`, extracts the required game GUI textures into
+`assets/modmenu/*.png`, repacks all unrelated APK entries verbatim, signs, and
+verifies the result. Set `KEYSTORE` / `KS_ALIAS` / `KS_PASS` / `KEY_PASS` to sign
+with a custom key, or let it create `build/debug.keystore` automatically.
 
 ## Verification done
+
+### v33 and earlier artifacts
 
 - `apksigner verify --verbose --print-certs` -> v1/v2/v3 true.
 - `zipfile.testzip()` clean; 2520 entries; `resources.arsc` method 0 and byte-identical; manifest/libil2cpp/libmain/libunity byte-identical; `classes.dex` and `libmodmenu.so` match built artifacts.
 - `DexCheck` confirms 3160 classes, `ModMenu` with all 21 native methods (including `nativeInstantProgress`) and attach hook; v8 APK verified with v1/v2/v3 signatures, identical `resources.arsc`/`libil2cpp.so`, and same prior signing certificate.
 - Native library builds cleanly with clang and `dlopen`s successfully on arm64 Termux; all expected JNI symbols exported; original patch words verified against `libil2cpp.so`.
 - Static analysis only for runtime behavior; smoke-test on cloned install recommended, check `logcat -s CSRModMenu` (expect hook logs, `native=OK` in panel). Subagent reports: `work/analysis/rm_cars.md`, `rm_upgrades.md`, `sn_allraces.md`, `rm_dispatch.md`, `rm_ui.md`.
+
+### v34 Java-port verification
+
+- The planned v34 check is a clean `./scripts/setup_tools.sh` + `./build_modmenu.sh`
+  run using `tools/android.jar` and `d8`: confirm `ModMenu.class` and
+  `ModMenu$LangListener.class` compile and convert through `d8`/`baksmali`,
+  generated smali assembles with the patched base smali tree, and
+  `verify_apk.py` / `apksigner verify` pass with only the allowed APK entries
+  changed. Record the final v34 APK SHA-256 and verification log output after
+  the build.

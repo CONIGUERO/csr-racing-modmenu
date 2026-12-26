@@ -4,6 +4,12 @@ This document covers the Java/smali side of the floating mod menu and how it lin
 separate native library (`lib/arm64-v8a/libmodmenu.so`). No large APK was built or signed
 during this investigation.
 
+> **Current source:** This is a historical record of the early v1 investigation and
+> its `work/` scratch paths. The current mod menu UI is maintained as Java source at
+> `modmenu/src/com/bossalien/racer01/ModMenu.java` (nested `LangListener` ->
+> `ModMenu$LangListener`) and compiled to smali intermediates during the repo build;
+> see `README.md` and `docs/analysis/MODMENU_IMPLEMENTATION.md`.
+
 ## Deliverables
 
 ```text
