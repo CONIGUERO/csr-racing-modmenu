@@ -1344,6 +1344,244 @@
 .end method
 
 
+.method private makeBlackNormalDrawable()Landroid/graphics/drawable/GradientDrawable;
+    .locals 5
+
+    new-instance v0, Landroid/graphics/drawable/GradientDrawable;
+    invoke-direct {v0}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
+
+    const/4 v1, 0x5
+    new-array v1, v1, [I
+    const/4 v2, 0x0
+    const v3, -6513508
+    aput v3, v1, v2
+    const/4 v2, 0x1
+    const v3, -9803158
+    aput v3, v1, v2
+    const/4 v2, 0x2
+    const v3, -16777216
+    aput v3, v1, v2
+    const/4 v2, 0x3
+    const v3, -15987700
+    aput v3, v1, v2
+    const/4 v2, 0x4
+    const v3, -14145496
+    aput v3, v1, v2
+    invoke-virtual {v0, v1}, Landroid/graphics/drawable/GradientDrawable;->setColors([I)V
+
+    sget-object v1, Landroid/graphics/drawable/GradientDrawable$Orientation;->TOP_BOTTOM:Landroid/graphics/drawable/GradientDrawable$Orientation;
+    invoke-virtual {v0, v1}, Landroid/graphics/drawable/GradientDrawable;->setOrientation(Landroid/graphics/drawable/GradientDrawable$Orientation;)V
+
+    const/16 v1, 0xa
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+    int-to-float v1, v1
+    invoke-virtual {v0, v1}, Landroid/graphics/drawable/GradientDrawable;->setCornerRadius(F)V
+
+    const/4 v1, 0x1
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+    const v2, -16777216
+    invoke-virtual {v0, v1, v2}, Landroid/graphics/drawable/GradientDrawable;->setStroke(II)V
+
+    return-object v0
+.end method
+
+
+.method private makeBlackPressedDrawable()Landroid/graphics/drawable/GradientDrawable;
+    .locals 3
+
+    new-instance v0, Landroid/graphics/drawable/GradientDrawable;
+    invoke-direct {v0}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
+
+    const v1, -16777216
+    invoke-virtual {v0, v1}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
+
+    const/16 v1, 0xa
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+    int-to-float v1, v1
+    invoke-virtual {v0, v1}, Landroid/graphics/drawable/GradientDrawable;->setCornerRadius(F)V
+
+    const/4 v1, 0x1
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+    const v2, -9539986
+    invoke-virtual {v0, v1, v2}, Landroid/graphics/drawable/GradientDrawable;->setStroke(II)V
+
+    return-object v0
+.end method
+
+
+.method private makeBlueNormalDrawable()Landroid/graphics/drawable/GradientDrawable;
+    .locals 5
+
+    new-instance v0, Landroid/graphics/drawable/GradientDrawable;
+    invoke-direct {v0}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
+
+    const/4 v1, 0x5
+    new-array v1, v1, [I
+    const/4 v2, 0x0
+    const v3, -4918017
+    aput v3, v1, v2
+    const/4 v2, 0x1
+    const v3, -8399625
+    aput v3, v1, v2
+    const/4 v2, 0x2
+    const v3, -12475172
+    aput v3, v1, v2
+    const/4 v2, 0x3
+    const v3, -12608312
+    aput v3, v1, v2
+    const/4 v2, 0x4
+    const v3, -11555120
+    aput v3, v1, v2
+    invoke-virtual {v0, v1}, Landroid/graphics/drawable/GradientDrawable;->setColors([I)V
+
+    sget-object v1, Landroid/graphics/drawable/GradientDrawable$Orientation;->TOP_BOTTOM:Landroid/graphics/drawable/GradientDrawable$Orientation;
+    invoke-virtual {v0, v1}, Landroid/graphics/drawable/GradientDrawable;->setOrientation(Landroid/graphics/drawable/GradientDrawable$Orientation;)V
+
+    const/16 v1, 0xa
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+    int-to-float v1, v1
+    invoke-virtual {v0, v1}, Landroid/graphics/drawable/GradientDrawable;->setCornerRadius(F)V
+
+    const/4 v1, 0x1
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+    const v2, -7345409
+    invoke-virtual {v0, v1, v2}, Landroid/graphics/drawable/GradientDrawable;->setStroke(II)V
+
+    return-object v0
+.end method
+
+
+.method private makeBluePressedDrawable()Landroid/graphics/drawable/GradientDrawable;
+    .locals 3
+
+    new-instance v0, Landroid/graphics/drawable/GradientDrawable;
+    invoke-direct {v0}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
+
+    const v1, -10307626
+    invoke-virtual {v0, v1}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
+
+    const/16 v1, 0xa
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+    int-to-float v1, v1
+    invoke-virtual {v0, v1}, Landroid/graphics/drawable/GradientDrawable;->setCornerRadius(F)V
+
+    const/4 v1, 0x1
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+    const v2, -11494975
+    invoke-virtual {v0, v1, v2}, Landroid/graphics/drawable/GradientDrawable;->setStroke(II)V
+
+    return-object v0
+.end method
+
+
+.method private wrapBlueGlow(Landroid/graphics/drawable/GradientDrawable;)Landroid/graphics/drawable/LayerDrawable;
+    .locals 10
+
+    new-instance v0, Landroid/graphics/drawable/GradientDrawable;
+    invoke-direct {v0}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
+
+    const v1, 0x5538d7ff
+    invoke-virtual {v0, v1}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
+
+    const/16 v1, 0xc
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+    int-to-float v1, v1
+    invoke-virtual {v0, v1}, Landroid/graphics/drawable/GradientDrawable;->setCornerRadius(F)V
+
+    const/4 v1, 0x1
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+    const v2, 0x5538d7ff
+    invoke-virtual {v0, v1, v2}, Landroid/graphics/drawable/GradientDrawable;->setStroke(II)V
+
+    const/4 v1, 0x2
+    new-array v1, v1, [Landroid/graphics/drawable/Drawable;
+    const/4 v2, 0x0
+    aput-object v0, v1, v2
+    const/4 v2, 0x1
+    aput-object p1, v1, v2
+
+    new-instance v4, Landroid/graphics/drawable/LayerDrawable;
+    invoke-direct {v4, v1}, Landroid/graphics/drawable/LayerDrawable;-><init>([Landroid/graphics/drawable/Drawable;)V
+
+    const/4 v5, 0x1
+    const/4 v6, 0x2
+    invoke-direct {p0, v6}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v6
+    move v7, v6
+    move v8, v6
+    move v9, v6
+    invoke-virtual/range {v4 .. v9}, Landroid/graphics/drawable/LayerDrawable;->setLayerInset(IIIII)V
+
+    return-object v4
+.end method
+
+
+.method private makeBlackButtonBg()Landroid/graphics/drawable/StateListDrawable;
+    .locals 5
+
+    new-instance v0, Landroid/graphics/drawable/StateListDrawable;
+    invoke-direct {v0}, Landroid/graphics/drawable/StateListDrawable;-><init>()V
+
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeBlackPressedDrawable()Landroid/graphics/drawable/GradientDrawable;
+    move-result-object v1
+
+    const/4 v2, 0x1
+    new-array v2, v2, [I
+    const v3, 0x10100a7
+    const/4 v4, 0x0
+    aput v3, v2, v4
+    invoke-virtual {v0, v2, v1}, Landroid/graphics/drawable/StateListDrawable;->addState([ILandroid/graphics/drawable/Drawable;)V
+
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeBlackNormalDrawable()Landroid/graphics/drawable/GradientDrawable;
+    move-result-object v1
+
+    const/4 v2, 0x0
+    new-array v2, v2, [I
+    invoke-virtual {v0, v2, v1}, Landroid/graphics/drawable/StateListDrawable;->addState([ILandroid/graphics/drawable/Drawable;)V
+
+    return-object v0
+.end method
+
+
+.method private makeBlueButtonBg()Landroid/graphics/drawable/StateListDrawable;
+    .locals 5
+
+    new-instance v0, Landroid/graphics/drawable/StateListDrawable;
+    invoke-direct {v0}, Landroid/graphics/drawable/StateListDrawable;-><init>()V
+
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeBluePressedDrawable()Landroid/graphics/drawable/GradientDrawable;
+    move-result-object v1
+
+    const/4 v2, 0x1
+    new-array v2, v2, [I
+    const v3, 0x10100a7
+    const/4 v4, 0x0
+    aput v3, v2, v4
+    invoke-virtual {v0, v2, v1}, Landroid/graphics/drawable/StateListDrawable;->addState([ILandroid/graphics/drawable/Drawable;)V
+
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeBlueNormalDrawable()Landroid/graphics/drawable/GradientDrawable;
+    move-result-object v1
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->wrapBlueGlow(Landroid/graphics/drawable/GradientDrawable;)Landroid/graphics/drawable/LayerDrawable;
+    move-result-object v1
+
+    const/4 v2, 0x0
+    new-array v2, v2, [I
+    invoke-virtual {v0, v2, v1}, Landroid/graphics/drawable/StateListDrawable;->addState([ILandroid/graphics/drawable/Drawable;)V
+
+    return-object v0
+.end method
+
+
 .method private makePanelBg()Landroid/graphics/drawable/Drawable;
     .locals 5
 
@@ -1353,13 +1591,13 @@
     const/4 v1, 0x3
     new-array v1, v1, [I
     const/4 v2, 0x0
-    const v3, -12959674
+    const v3, -15197409
     aput v3, v1, v2
     const/4 v2, 0x1
-    const v3, -14539222
+    const v3, -16184820
     aput v3, v1, v2
     const/4 v2, 0x2
-    const v3, -15921390
+    const v3, -16777216
     aput v3, v1, v2
     invoke-virtual {v0, v1}, Landroid/graphics/drawable/GradientDrawable;->setColors([I)V
 
@@ -1375,44 +1613,28 @@
     const/4 v1, 0x2
     invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v1
-    const v2, -6642514
+    const v2, -7366237
     invoke-virtual {v0, v1, v2}, Landroid/graphics/drawable/GradientDrawable;->setStroke(II)V
     return-object v0
 .end method
 
 
 .method private makeGoldBg()Landroid/graphics/drawable/Drawable;
-    .locals 2
+    .locals 1
 
-    const-string v0, "energy_bar"
-    invoke-direct {p0, v0}, Lcom/bossalien/racer01/ModMenu;->makeAssetDrawable(Ljava/lang/String;)Landroid/graphics/drawable/BitmapDrawable;
-    move-result-object v0
-    if-eqz v0, :fallback
-    return-object v0
-
-    :fallback
-    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeGoldGradient()Landroid/graphics/drawable/GradientDrawable;
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeBlueButtonBg()Landroid/graphics/drawable/StateListDrawable;
     move-result-object v0
     return-object v0
 .end method
 
 
 .method private makeSteelBg()Landroid/graphics/drawable/Drawable;
-    .locals 2
+    .locals 1
 
-    const-string v0, "bar_frame"
-    invoke-direct {p0, v0}, Lcom/bossalien/racer01/ModMenu;->makeAssetDrawable(Ljava/lang/String;)Landroid/graphics/drawable/BitmapDrawable;
-    move-result-object v0
-    if-eqz v0, :fallback
-    return-object v0
-
-    :fallback
-    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeSteelGradient()Landroid/graphics/drawable/GradientDrawable;
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeBlackButtonBg()Landroid/graphics/drawable/StateListDrawable;
     move-result-object v0
     return-object v0
 .end method
-
-
 
 
 .method private makeRoundBgR(III)Landroid/graphics/drawable/GradientDrawable;
@@ -1480,54 +1702,35 @@
 
 
 .method private makeToggleDrawable()Landroid/graphics/drawable/StateListDrawable;
-    .locals 15
+    .locals 12
 
     new-instance v0, Landroid/graphics/drawable/StateListDrawable;
     invoke-direct {v0}, Landroid/graphics/drawable/StateListDrawable;-><init>()V
 
-    # OFF track: game's metallic bar frame (fallback: dark steel pill)
-    const-string v1, "bar_frame"
-    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->makeAssetDrawable(Ljava/lang/String;)Landroid/graphics/drawable/BitmapDrawable;
+    # OFF track: black glossy pill
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeBlackNormalDrawable()Landroid/graphics/drawable/GradientDrawable;
     move-result-object v1
-    if-eqz v1, :off_track_ready
 
-    new-instance v1, Landroid/graphics/drawable/GradientDrawable;
-    invoke-direct {v1}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
-    const v2, -15394789
-    invoke-virtual {v1, v2}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
-    const/16 v2, 0xd
-    invoke-direct {p0, v2}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
-    move-result v2
-    int-to-float v2, v2
-    invoke-virtual {v1, v2}, Landroid/graphics/drawable/GradientDrawable;->setCornerRadius(F)V
-    const/4 v2, 1
-    invoke-direct {p0, v2}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
-    move-result v2
-    const v3, -10656145
-    invoke-virtual {v1, v2, v3}, Landroid/graphics/drawable/GradientDrawable;->setStroke(II)V
-
-    :off_track_ready
     # OFF thumb
     new-instance v2, Landroid/graphics/drawable/GradientDrawable;
     invoke-direct {v2}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
-    const/4 v3, 1
+    const/4 v3, 0x1
     invoke-virtual {v2, v3}, Landroid/graphics/drawable/GradientDrawable;->setShape(I)V
     const v3, -7498081
     invoke-virtual {v2, v3}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
 
-    const/4 v3, 2
+    const/4 v3, 0x2
     new-array v3, v3, [Landroid/graphics/drawable/Drawable;
-    const/4 v4, 0
+    const/4 v4, 0x0
     aput-object v1, v3, v4
-    const/4 v4, 1
+    const/4 v4, 0x1
     aput-object v2, v3, v4
     new-instance v4, Landroid/graphics/drawable/LayerDrawable;
     invoke-direct {v4, v3}, Landroid/graphics/drawable/LayerDrawable;-><init>([Landroid/graphics/drawable/Drawable;)V
 
-    # off layer insets: object=v4, index=v5, l=v6, t=v7, r=v8, b=v9
-    const/4 v5, 1
-    const/4 v3, 3
-    invoke-direct {p0, v3}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    const/4 v5, 0x1
+    const/4 v6, 0x3
+    invoke-direct {p0, v6}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v6
     move v7, v6
     const/16 v3, 0x17
@@ -1537,50 +1740,32 @@
     invoke-virtual/range {v4 .. v9}, Landroid/graphics/drawable/LayerDrawable;->setLayerInset(IIIII)V
     move-object v10, v4
 
-    # ON track: game's orange energy bar (fallback: gold gradient pill)
-    const-string v1, "energy_bar"
-    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->makeAssetDrawable(Ljava/lang/String;)Landroid/graphics/drawable/BitmapDrawable;
+    # ON track: blue glossy pill
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeBlueNormalDrawable()Landroid/graphics/drawable/GradientDrawable;
     move-result-object v1
-    if-eqz v1, :on_track_ready
 
-    new-instance v1, Landroid/graphics/drawable/GradientDrawable;
-    invoke-direct {v1}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
-    const v2, -16791
-    invoke-virtual {v1, v2}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
-    const/16 v2, 0xd
-    invoke-direct {p0, v2}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
-    move-result v2
-    int-to-float v2, v2
-    invoke-virtual {v1, v2}, Landroid/graphics/drawable/GradientDrawable;->setCornerRadius(F)V
-    const/4 v2, 1
-    invoke-direct {p0, v2}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
-    move-result v2
-    const v3, -1747456
-    invoke-virtual {v1, v2, v3}, Landroid/graphics/drawable/GradientDrawable;->setStroke(II)V
-
-    :on_track_ready
+    # ON thumb
     new-instance v2, Landroid/graphics/drawable/GradientDrawable;
     invoke-direct {v2}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
-    const/4 v3, 1
+    const/4 v3, 0x1
     invoke-virtual {v2, v3}, Landroid/graphics/drawable/GradientDrawable;->setShape(I)V
     const v3, -854536
     invoke-virtual {v2, v3}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
 
-    const/4 v3, 2
+    const/4 v3, 0x2
     new-array v3, v3, [Landroid/graphics/drawable/Drawable;
-    const/4 v4, 0
+    const/4 v4, 0x0
     aput-object v1, v3, v4
-    const/4 v4, 1
+    const/4 v4, 0x1
     aput-object v2, v3, v4
     new-instance v4, Landroid/graphics/drawable/LayerDrawable;
     invoke-direct {v4, v3}, Landroid/graphics/drawable/LayerDrawable;-><init>([Landroid/graphics/drawable/Drawable;)V
 
-    # on layer insets: object=v4, index=v5, l=v6, t=v7, r=v8, b=v9
-    const/4 v5, 1
+    const/4 v5, 0x1
     const/16 v3, 0x17
     invoke-direct {p0, v3}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v6
-    const/4 v3, 3
+    const/4 v3, 0x3
     invoke-direct {p0, v3}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v7
     move v8, v7
@@ -1588,15 +1773,14 @@
     invoke-virtual/range {v4 .. v9}, Landroid/graphics/drawable/LayerDrawable;->setLayerInset(IIIII)V
     move-object v11, v4
 
-    # checked state first, default state second
-    const/4 v1, 1
+    const/4 v1, 0x1
     new-array v1, v1, [I
     const v2, 0x10100a0
-    const/4 v3, 0
+    const/4 v3, 0x0
     aput v2, v1, v3
     invoke-virtual {v0, v1, v11}, Landroid/graphics/drawable/StateListDrawable;->addState([ILandroid/graphics/drawable/Drawable;)V
 
-    const/4 v1, 0
+    const/4 v1, 0x0
     new-array v1, v1, [I
     invoke-virtual {v0, v1, v10}, Landroid/graphics/drawable/StateListDrawable;->addState([ILandroid/graphics/drawable/Drawable;)V
 
@@ -1741,11 +1925,11 @@
 .method private stylePrimaryButton(Landroid/widget/Button;)V
     .locals 2
 
-    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeGoldBg()Landroid/graphics/drawable/Drawable;
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeBlueButtonBg()Landroid/graphics/drawable/StateListDrawable;
     move-result-object v0
     invoke-virtual {p1, v0}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
 
-    const v0, -15068410
+    const v0, -16047568
     invoke-virtual {p1, v0}, Landroid/widget/TextView;->setTextColor(I)V
 
     invoke-direct {p0, p1}, Lcom/bossalien/racer01/ModMenu;->applyGameTypeface(Landroid/widget/TextView;)V
@@ -1759,10 +1943,10 @@
 
     if-eqz p2, :inactive
 
-    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeGoldBg()Landroid/graphics/drawable/Drawable;
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeBlueButtonBg()Landroid/graphics/drawable/StateListDrawable;
     move-result-object v0
     invoke-virtual {p1, v0}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
-    const v0, -15068410
+    const v0, -16047568
     invoke-virtual {p1, v0}, Landroid/widget/TextView;->setTextColor(I)V
     invoke-direct {p0, p1}, Lcom/bossalien/racer01/ModMenu;->applyGameTypeface(Landroid/widget/TextView;)V
     const/4 v0, 2
@@ -1773,10 +1957,10 @@
     return-void
 
     :inactive
-    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeSteelBg()Landroid/graphics/drawable/Drawable;
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeBlackButtonBg()Landroid/graphics/drawable/StateListDrawable;
     move-result-object v0
     invoke-virtual {p1, v0}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
-    const v0, -3682088
+    const v0, -854536
     invoke-virtual {p1, v0}, Landroid/widget/TextView;->setTextColor(I)V
     invoke-direct {p0, p1}, Lcom/bossalien/racer01/ModMenu;->applyGameTypeface(Landroid/widget/TextView;)V
     const/4 v0, 0
@@ -2279,9 +2463,9 @@
     invoke-virtual {v11, v5}, Landroid/widget/LinearLayout;->setOrientation(I)V
     const/16 v5, 0x10
     invoke-virtual {v11, v5}, Landroid/widget/LinearLayout;->setGravity(I)V
-    const v5, -13880776
-    const v7, -15263202
-    const v8, -11116438
+    const v5, -14408668
+    const v7, -16382458
+    const v8, -9800836
     const/16 v9, 0x8
     invoke-direct {p0, v5, v7, v8, v9}, Lcom/bossalien/racer01/ModMenu;->makeGradientBg(IIII)Landroid/graphics/drawable/GradientDrawable;
     move-result-object v5
@@ -2610,9 +2794,9 @@
     invoke-direct {v1, v2}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
     const/4 v2, 1
     invoke-virtual {v1, v2}, Landroid/widget/LinearLayout;->setOrientation(I)V
-    const v2, -13880776
-    const v3, -15263202
-    const v4, -11116438
+    const v2, -14408668
+    const v3, -16382458
+    const v4, -9800836
     const/16 v5, 0xa
     invoke-direct {p0, v2, v3, v4, v5}, Lcom/bossalien/racer01/ModMenu;->makeGradientBg(IIII)Landroid/graphics/drawable/GradientDrawable;
     move-result-object v2
@@ -3534,7 +3718,7 @@
 
     invoke-virtual {v9, v10}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
     const v10, -1378305
-    const v10, -14249
+    const v10, -10495745
     invoke-virtual {v9, v10}, Landroid/widget/TextView;->setTextColor(I)V
     const/high16 v10, 0x41200000
     invoke-virtual {v9, v10}, Landroid/widget/TextView;->setTextSize(F)V
@@ -3638,8 +3822,8 @@
 
     if-eqz v10, :car_owned_bg
 
-    const v13, -13949160
-    const v14, -2053830
+    const v13, -15717574
+    const v14, -11552536
     goto :car_set_bg
 
     :car_owned_bg
@@ -3689,8 +3873,8 @@
 
     if-eqz v10, :status_unowned
     const-string v9, "OWNED"
-    const v11, -11930
-    const v6, -13949160
+    const v11, -7346433
+    const v6, -15717574
     goto :status_set
 
     :status_unowned
@@ -3707,7 +3891,7 @@
     const/16 v9, 0x11
     invoke-virtual {v14, v9}, Landroid/widget/TextView;->setGravity(I)V
     if-eqz v10, :status_bg_add
-    const v5, -2053830
+    const v5, -11552536
     goto :status_bg_set
 
     :status_bg_add
@@ -3832,7 +4016,7 @@
     move-result-object v4
 
     invoke-virtual {v3, v4}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
-    const v4, -14249
+    const v4, -10495745
     invoke-virtual {v3, v4}, Landroid/widget/TextView;->setTextColor(I)V
     const/high16 v4, 0x41300000
     invoke-virtual {v3, v4}, Landroid/widget/TextView;->setTextSize(F)V
@@ -3954,9 +4138,9 @@
     const/16 v11, 0x10
     invoke-virtual {v10, v11}, Landroid/widget/LinearLayout;->setGravity(I)V
 
-    const v11, -13880776
-    const v12, -15263202
-    const v13, -11116438
+    const v11, -14408668
+    const v12, -16382458
+    const v13, -9800836
     const/16 v14, 8
     invoke-direct {p0, v11, v12, v13, v14}, Lcom/bossalien/racer01/ModMenu;->makeGradientBg(IIII)Landroid/graphics/drawable/GradientDrawable;
     move-result-object v11
@@ -4018,13 +4202,13 @@
     invoke-virtual {v12}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
     move-result-object v12
     invoke-virtual {v11, v12}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
-    const v12, -11930
+    const v12, -7346433
     invoke-virtual {v11, v12}, Landroid/widget/TextView;->setTextColor(I)V
     const/high16 v12, 0x41200000
     invoke-virtual {v11, v12}, Landroid/widget/TextView;->setTextSize(F)V
     invoke-direct {p0, v11}, Lcom/bossalien/racer01/ModMenu;->applyGameTypeface(Landroid/widget/TextView;)V
-    const v12, -13423849
-    const v13, -2053830
+    const v12, -15455174
+    const v13, -11552536
     const/16 v14, 0x7
     invoke-direct {p0, v12, v13, v14}, Lcom/bossalien/racer01/ModMenu;->makeRoundBgR(III)Landroid/graphics/drawable/GradientDrawable;
     move-result-object v12

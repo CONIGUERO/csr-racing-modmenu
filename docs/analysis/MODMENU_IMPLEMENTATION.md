@@ -122,6 +122,39 @@ more issues were fixed:
   not opened over a crew/narrative cutscene screen.
 - added final-screen and XP database log lines for diagnostics.
 
+### v21 fixes (black and blue game-style buttons)
+
+Restyled the mod menu controls after the game's black and blue buttons
+(`buttonsref.jpg`, `buttonsref2.jpg`, `buttonsref3.jpg`) using pure
+`GradientDrawable`/`StateListDrawable` backgrounds instead of the gold
+`energy_bar.png` and steel `bar_frame.png` menu-button assets:
+
+- **Default/black buttons** (`makeButton`, `makeTabButton`, `makeSmallButton`,
+  inactive resource tabs, BACK/CLOSE, etc.): rounded glossy black button with a
+  silver upper gradient fading to pure black at the middle and a dark lower
+  bevel; pressed state is flat black with a grey outline;
+- **Primary/blue buttons** (`stylePrimaryButton` — INSTANT PROGRESS,
+  SET LANGUAGE, RESOURCES, GIVE ALL, MAX ALL, ALL CARS MAX, upgrade MAX — and
+  the active resource tab): rounded glossy cyan-blue button with a bright cyan
+  border and soft outer glow; pressed state is flat medium blue with a darker
+  blue outline; dark navy label text;
+- **Panels, row cards and content panes** switched from blue-grey steel to
+  near-black gradients with a silver-blue border;
+- **Toggle switches** now use the black button track with a grey knob when off
+  and the blue button track with a white knob when on;
+- **Resource accents**: CARS/UPGRADES headers changed from gold to cyan; OWNED
+  and LVL pills use dark blue fills with blue borders and light-cyan text;
+- the floating yellow **MOD** button keeps its game plate as in the reference
+  screenshot.
+
+### v21 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v21.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `9f847f9d41166242443e3a5cb2f5bd80acca98e94122b8bd1fce141c0b84758a`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v20 fixes (normal-size SET LANGUAGE button)
 
 The default `makeButton` steel background uses the game's `bar_frame.png`
