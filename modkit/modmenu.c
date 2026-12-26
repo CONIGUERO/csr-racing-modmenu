@@ -34,8 +34,12 @@ enum {
 
 static volatile int g_flags[32];
 static volatile int g_numbers[32];
-static void *g_instant_map_screen = NULL;
-static volatile void *g_instant_selected_event = NULL;
+/* Both tracked objects are managed Il2Cpp objects; keep strong GC handles
+ * (0 = none) instead of raw pointers so GC collection/movement cannot leave
+ * a stale fallback. All handle creation/freeing happens on the Unity main
+ * thread (map/event hooks and the main-thread command drain). */
+static volatile uint32_t g_instant_map_screen_handle = 0;
+static volatile uint32_t g_instant_selected_event_handle = 0;
 static volatile int g_instant_map_active = 0;
 static volatile int g_initialized = 0;
 static volatile int g_dispatch_ready = 0;
@@ -304,6 +308,60 @@ static int ensure_cmd_cv(void) {
 /* ------------------------------------------------------------------ */
 static void *il2_fn(uint32_t off) {
     return (void *)(g_base + (uintptr_t)off);
+}
+
+/* IL2CPP GC handle API (libil2cpp 5.1.5, verified against libil2cpp.so).
+ * il2cpp_gchandle_new(obj, pinned=0) returns 0 on failure; handle 0 is null. */
+static uint32_t il2_gchandle_new(void *obj, int pinned) {
+    if (!obj || !g_base) return 0;
+    typedef uint32_t (*NewFn)(void *, uint32_t);
+    return ((NewFn)il2_fn(0x11b58acu))(obj, pinned ? 1u : 0u);
+}
+
+static void *il2_gchandle_get_target(uint32_t handle) {
+    if (!handle || !g_base) return NULL;
+    typedef void *(*GetTargetFn)(uint32_t);
+    return ((GetTargetFn)il2_fn(0x11b58bcu))(handle);
+}
+
+static void il2_gchandle_free(uint32_t handle) {
+    if (!handle || !g_base) return;
+    typedef void (*FreeFn)(uint32_t);
+    ((FreeFn)il2_fn(0x11b58c0u))(handle);
+}
+
+/* Publish a strong handle for obj into *slot, then free the previous handle.
+ * Must only be called on the Unity main thread. */
+static int instant_replace_gchandle(volatile uint32_t *slot, void *obj,
+                                    const char *what) {
+    if (!obj || !g_base) return -1;
+    uint32_t old = __atomic_load_n(slot, __ATOMIC_ACQUIRE);
+    if (old && il2_gchandle_get_target(old) == obj)
+        return 0;
+    uint32_t fresh = il2_gchandle_new(obj, 0);
+    if (!fresh) {
+        LOGE("instant progress: gchandle_new failed for %s obj=%p",
+             what ? what : "?", obj);
+        uint32_t stale = __atomic_exchange_n(slot, 0, __ATOMIC_ACQ_REL);
+        if (stale) il2_gchandle_free(stale);
+        return -1;
+    }
+    uint32_t prev = __atomic_exchange_n(slot, fresh, __ATOMIC_ACQ_REL);
+    if (prev && prev != fresh) il2_gchandle_free(prev);
+    return 0;
+}
+
+/* Clear a tracked handle. Unity main thread only. */
+static void instant_clear_gchandle(volatile uint32_t *slot) {
+    uint32_t old = __atomic_exchange_n(slot, 0, __ATOMIC_ACQ_REL);
+    if (old) il2_gchandle_free(old);
+}
+
+/* Resolve the currently published handle. Unity main thread only. */
+static void *instant_gchandle_target(volatile uint32_t *slot) {
+    uint32_t handle = __atomic_load_n(slot, __ATOMIC_ACQUIRE);
+    if (!handle || !g_base) return NULL;
+    return il2_gchandle_get_target(handle);
 }
 
 /* IL2CPP metadata usage cells hold a pointer to a slot containing Il2CppClass*. */
@@ -992,25 +1050,42 @@ static int instant_progress_action(void) {
         active_id = ((int (*)(void *, uint64_t))il2_fn(0x70dae4u))(csm, 0);
         if (active_id == 2 && active_screen) {
             map = active_screen;
-            __atomic_store_n(&g_instant_map_screen, map, __ATOMIC_RELEASE);
-            __atomic_store_n(&g_instant_map_active, 1, __ATOMIC_RELEASE);
+            if (instant_replace_gchandle(&g_instant_map_screen_handle,
+                                         map, "map screen") != 0)
+                __atomic_store_n(&g_instant_map_active, 0, __ATOMIC_RELEASE);
+            else
+                __atomic_store_n(&g_instant_map_active, 1, __ATOMIC_RELEASE);
         }
     }
-    if (!map && __atomic_load_n(&g_instant_map_active, __ATOMIC_ACQUIRE))
-        map = __atomic_load_n(&g_instant_map_screen, __ATOMIC_ACQUIRE);
+    if (!map && __atomic_load_n(&g_instant_map_active, __ATOMIC_ACQUIRE)) {
+        map = instant_gchandle_target(&g_instant_map_screen_handle);
+        if (!map) {
+            __atomic_store_n(&g_instant_map_active, 0, __ATOMIC_RELEASE);
+            instant_clear_gchandle(&g_instant_map_screen_handle);
+            instant_clear_gchandle(&g_instant_selected_event_handle);
+        }
+    }
     if (map) {
         void *pane = *(void **)((char *)map + 0x90);
         if (pane)
             event = *(void **)((char *)pane + 0x1f0);
     }
     if (!event)
-        event = (void *)__atomic_load_n(&g_instant_selected_event, __ATOMIC_ACQUIRE);
-    LOGI("instant progress: csm=%p active_id=%d active=%p map=%p event=%p tracked_active=%d",
+        event = instant_gchandle_target(&g_instant_selected_event_handle);
+    LOGI("instant progress: csm=%p active_id=%d active=%p map=%p event=%p "
+         "tracked_active=%d map_h=%u event_h=%u",
          csm, active_id, active_screen, map, event,
-         __atomic_load_n(&g_instant_map_active, __ATOMIC_ACQUIRE));
+         __atomic_load_n(&g_instant_map_active, __ATOMIC_ACQUIRE),
+         (unsigned)__atomic_load_n(&g_instant_map_screen_handle, __ATOMIC_ACQUIRE),
+         (unsigned)__atomic_load_n(&g_instant_selected_event_handle, __ATOMIC_ACQUIRE));
     int map_ok = (active_id == 2) ||
                  __atomic_load_n(&g_instant_map_active, __ATOMIC_ACQUIRE);
-    if (!map || !map_ok) return RM_RC_ACTION_BLOCKED;
+    if (!map || !map_ok) {
+        __atomic_store_n(&g_instant_map_active, 0, __ATOMIC_RELEASE);
+        instant_clear_gchandle(&g_instant_map_screen_handle);
+        instant_clear_gchandle(&g_instant_selected_event_handle);
+        return RM_RC_ACTION_BLOCKED;
+    }
     if (!event) return RM_RC_ACTION_INVALID;
 
     void *profile = rm_get_profile();
@@ -1532,12 +1607,17 @@ static void hook_calc_rating(void *gcl) {
     ((GearUpFn)(g_base + 0x7f6a68u))(gcl, (uint64_t)(new_gear == 1), 0);
 }
 
-/* --- Main map / selected event tracking ---------------------------- */
+/* --- Main map / selected event tracking ----------------------------
+ * Hooks run on the Unity main thread. Store selected map/event objects via
+ * strong GC handles so the fallback cannot dereference a collected/moved
+ * object. Replacing a handle publishes the new one before freeing the old,
+ * and map deactivation / missing active map clears both roots. */
 static void (*volatile orig_event_pane_selected)(void *, void *);
 
 static void hook_event_pane_selected(void *pane, void *event) {
     if (event)
-        __atomic_store_n(&g_instant_selected_event, event, __ATOMIC_RELEASE);
+        instant_replace_gchandle(&g_instant_selected_event_handle,
+                                 event, "selected event");
     void (*orig)(void *, void *) = __atomic_load_n(&orig_event_pane_selected, __ATOMIC_ACQUIRE);
     if (orig) orig(pane, event);
 }
@@ -1546,8 +1626,9 @@ static void (*volatile orig_map_activate)(void *, int);
 
 static void hook_map_activate(void *self, int already_on_stack) {
     if (self) {
-        __atomic_store_n(&g_instant_map_screen, self, __ATOMIC_RELEASE);
-        __atomic_store_n(&g_instant_map_active, 1, __ATOMIC_RELEASE);
+        if (instant_replace_gchandle(&g_instant_map_screen_handle,
+                                     self, "map screen") == 0)
+            __atomic_store_n(&g_instant_map_active, 1, __ATOMIC_RELEASE);
     }
     void (*orig)(void *, int) = __atomic_load_n(&orig_map_activate, __ATOMIC_ACQUIRE);
     if (orig) orig(self, already_on_stack);
@@ -1556,9 +1637,12 @@ static void hook_map_activate(void *self, int already_on_stack) {
 static void (*volatile orig_map_deactivate)(void *);
 
 static void hook_map_deactivate(void *self) {
-    void *tracked = __atomic_load_n(&g_instant_map_screen, __ATOMIC_ACQUIRE);
-    if (!tracked || self == tracked)
+    void *tracked = instant_gchandle_target(&g_instant_map_screen_handle);
+    if (!tracked || self == tracked) {
         __atomic_store_n(&g_instant_map_active, 0, __ATOMIC_RELEASE);
+        instant_clear_gchandle(&g_instant_map_screen_handle);
+        instant_clear_gchandle(&g_instant_selected_event_handle);
+    }
     void (*orig)(void *) = __atomic_load_n(&orig_map_deactivate, __ATOMIC_ACQUIRE);
     if (orig) orig(self);
 }
@@ -1566,8 +1650,12 @@ static void hook_map_deactivate(void *self) {
 static void (*volatile orig_map_event_selected)(void *, void *, int);
 
 static void hook_map_event_selected(void *self, void *event, int is_auto_select) {
-    if (self) __atomic_store_n(&g_instant_map_screen, self, __ATOMIC_RELEASE);
-    if (event) __atomic_store_n(&g_instant_selected_event, event, __ATOMIC_RELEASE);
+    if (self)
+        instant_replace_gchandle(&g_instant_map_screen_handle,
+                                 self, "map screen");
+    if (event)
+        instant_replace_gchandle(&g_instant_selected_event_handle,
+                                 event, "selected event");
     __atomic_store_n(&g_instant_map_active, 1, __ATOMIC_RELEASE);
     void (*orig)(void *, void *, int) = __atomic_load_n(&orig_map_event_selected, __ATOMIC_ACQUIRE);
     if (orig) orig(self, event, is_auto_select);
