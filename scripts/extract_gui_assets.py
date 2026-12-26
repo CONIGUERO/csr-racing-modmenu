@@ -57,8 +57,6 @@ NEEDED_TEXTURES = {
     "LogoAtlas",
     "GUIFast_BigButtons",
     "GUIFast_SmallStuff_Tint",
-    "Bar_Frame",
-    "Bar_Energy",
     "fuelcost_blue",
     "all-upgrades-icon",
     "PlayerProfileAtlas",
@@ -135,9 +133,6 @@ def _make_toggle_switch(on: bool, Image):
 
     def lerp(a, b, t):
         return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(4))
-
-    def blend(c1, c2, t):
-        return tuple(int(round(c1[i] + (c2[i] - c1[i]) * t)) for i in range(4))
 
     def vgrad_color(stops, t):
         for i in range(len(stops) - 1):
@@ -305,9 +300,9 @@ def _make_toggle_switch(on: bool, Image):
             glow *= glow
             edge = max(0.0, 1.0 - math.sqrt(d2))
             a = min(1.0, glow * hi_strength * (0.35 + 0.65 * edge))
-            c = blend(base, hi_col, a)
+            c = lerp(base, hi_col, a)
             dark = min(0.32, max(0.0, dy - 0.25) * 0.45)
-            c = blend(c, (0, 0, 0, 255), dark)
+            c = lerp(c, (0, 0, 0, 255), dark)
             kp[xx, yy] = c
 
     knob_mask = Image.new("L", (W, H), 0)
@@ -447,8 +442,6 @@ def main() -> None:
     flat = _button9((50, 135, 65, 207), (438, 138, 442, 210))
     assets["btn_blue_pressed"] = Image.new("RGBA", (48, 80), (0, 0, 0, 0))
     assets["btn_blue_pressed"].alpha_composite(flat, (7, 4))
-    assets["bar_frame"] = _crop(textures["Bar_Frame"], (0, 0, 176, 44))
-    assets["energy_bar"] = _crop(textures["Bar_Energy"], (0, 0, 172, 40))
 
     # Main-panel toggle switches (46x26dp).  Dedicated clean switch design:
     # recessed gunmetal/cyan capsule track with a beveled rim and smooth
