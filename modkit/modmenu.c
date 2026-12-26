@@ -41,10 +41,11 @@ static volatile int g_initialized = 0;
 static volatile int g_dispatch_ready = 0;
 static uintptr_t g_base = 0;
 static pthread_mutex_t g_init_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t g_patch_mu = PTHREAD_MUTEX_INITIALIZER;
 static volatile int g_init_wait_started = 0;
 
 static inline int flag_on(int id) {
-    return __atomic_load_n(&g_flags[id], __ATOMIC_RELAXED) != 0;
+    return __atomic_load_n(&g_flags[id], __ATOMIC_ACQUIRE) != 0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -147,11 +148,13 @@ static void nitro_touch_account(void *acct) {
 }
 
 static void apply_flag_patches(void) {
+    pthread_mutex_lock(&g_patch_mu);
     int nitro = flag_on(FLAG_SUPER_NITROUS);
     apply_one_dyn(0, nitro); /* HaveBoostNitrous */
     apply_one_dyn(1, nitro); /* RaceCar.Initialise eligibility gate */
     apply_one_dyn(2, flag_on(FLAG_FIX_DAILY_BATTLE)); /* Daily Battle clock clamp */
     nitro_sync_flag_state(nitro);
+    pthread_mutex_unlock(&g_patch_mu);
 }
 
 /* ------------------------------------------------------------------ */
@@ -189,7 +192,8 @@ enum {
     OP_REVOKE_ALL_UPGRADES,
     OP_GIVE_ALL_CARS_UPGRADES,
     OP_REVOKE_ALL_CARS_UPGRADES,
-    OP_INSTANT_PROGRESS
+    OP_INSTANT_PROGRESS,
+    OP_APPLY_FLAG_PATCHES
 };
 
 #define CMD_SLOTS 8
@@ -1180,6 +1184,10 @@ static void exec_cmd(Cmd *c) {
         case OP_INSTANT_PROGRESS:
             c->rc = instant_progress_action();
             break;
+        case OP_APPLY_FLAG_PATCHES:
+            apply_flag_patches();
+            c->rc = 0;
+            break;
         default:
             c->rc = -1;
             break;
@@ -1607,9 +1615,14 @@ Java_com_bossalien_racer01_ModMenu_nativeSetFlag(JNIEnv *env, jclass cls, jint i
     (void)env;
     (void)cls;
     if (id < 0 || id >= 32) return;
-    __atomic_store_n(&g_flags[(int)id], value ? 1 : 0, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_flags[(int)id], value ? 1 : 0, __ATOMIC_RELEASE);
     if (!__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE)) ensure_init();
-    apply_flag_patches();
+    int rc = rm_dispatch_sync(OP_APPLY_FLAG_PATCHES, 0, 0, NULL);
+    if (rc == -10) {
+        /* Dispatch is unavailable during early startup (or if the deltaTime
+         * hook failed to install): apply directly, serialized by g_patch_mu. */
+        apply_flag_patches();
+    }
 }
 
 JNIEXPORT jint JNICALL
