@@ -1,5 +1,15 @@
 # Resource Manager main-thread dispatch (libil2cpp.so, arm64, CSR 5.1.5)
 
+> **Final implementation note:** The code in `modkit/modmenu.c` now drains the
+> command queue at the `ScreenManager.LateUpdate` (`0x70f0ec`) per-frame boundary
+> (after the original method returns), not inside `Time.get_deltaTime`. Draining
+> from `deltaTime` could run `instant_progress_action()` mid-Update while an
+> arbitrary caller continued against mutated scene state. The command condvar is
+> initialized with `CLOCK_MONOTONIC` (`pthread_condattr_setclock`), deadlines use
+> `clock_gettime(CLOCK_MONOTONIC, ...)`, and dispatcher timeout/failure codes
+> (-10..-15) are disjoint from action results (-1..-4). Earlier sections below
+> are the original design notes that led to this final implementation.
+
 ## 1. Existing hook mechanism constraints (`work/modkit/hook.c`)
 
 - `mod_hook_install_b(h, target, replacement)` patches **one 4-byte word** at `target` with `B <relay>`. Requirements:

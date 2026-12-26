@@ -451,7 +451,8 @@ static void apply_flag_patches(void) {
  *                                 upgrade status write failed
  *
  * Dispatcher/infrastructure results (all distinct from action results):
- *   RM_RC_DISPATCH_NOT_READY       -10  Unity deltaTime hook not installed /
+ *   RM_RC_DISPATCH_NOT_READY       -10  Unity ScreenManager.LateUpdate
+ *                                       dispatch hook not installed /
  *                                       native initialization not ready
  *   RM_RC_DISPATCH_INIT_FAILED     -11  monotonic condition variable could
  *                                       not be initialized
@@ -2118,8 +2119,9 @@ Java_com_bossalien_racer01_ModMenu_nativeSetFlag(JNIEnv *env, jclass cls, jint i
     if (!__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE)) ensure_init();
     int rc = rm_dispatch_sync(OP_APPLY_FLAG_PATCHES, 0, 0, NULL);
     if (rc == -10) {
-        /* Dispatch is unavailable during early startup (or if the deltaTime
-         * hook failed to install): apply directly, serialized by g_patch_mu. */
+        /* Dispatch is unavailable during early startup (or if the
+         * ScreenManager.LateUpdate hook failed to install): apply directly,
+         * serialized by g_patch_mu. */
         apply_flag_patches();
     }
 }
