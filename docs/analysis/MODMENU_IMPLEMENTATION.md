@@ -933,6 +933,44 @@ restarts.
 - SHA-256: `1a3ee3c4e240ff161fa883f105422ad7ca24f75bb5912845e51233a18bc8ad2a`
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
+### v32 follow-up (persisted Super Nitrous original value)
+
+The v32 restoration above kept the original `SuperNitrous` value only in process
+memory. If the app exited while flag 3 was still on, the account retained its
+saved `999` while the pre-mod value was lost. A follow-up persists that value
+in a private sidecar at `<app files dir>/.csr_modmenu_nitro_original`:
+
+- **Path and format:** the package name is read from `/proc/self/cmdline`
+  (ignoring any `:process` suffix), and the path is resolved by checking
+  `/data/data/<package>/files` then `/data/user/0/<package>/files`. Resolution
+  retries on later calls until the app `files` directory exists, so early calls
+  before the directory is created do not permanently disable persistence. The
+  sidecar is a 16-byte little-endian record: `CSRN` magic, version `1`, the
+  original `SuperNitrous` value, and an FNV-1a checksum. Writes go through a
+  temporary file with `fsync` and atomic `rename`, mode `0600`.
+- **Capture and restart:** when flag 3 is on and an account is first touched,
+  its pre-mod value is captured and written to the sidecar before `999` is
+  stored in the account. On a restart with the flag still on, the account
+  already holds `999` and a valid sidecar supplies the real original value to
+  restore later. If the current value is `999` with no valid sidecar, `999` is
+  recorded as the original when possible so a legitimate `999` is preserved;
+  if sidecar I/O fails, persistence falls back to in-memory tracking (using `0`
+  as the original for the ambiguous `999` case).
+- **Toggle off and account switches:** turning flag 3 off restores the tracked
+  account's original value if it still holds `999`, marks it so a legitimate
+  restored `999` is not scrubbed on the next access, and removes the sidecar.
+  Switching to a different `Account*` while the flag is on restores the
+  previously tracked account and captures/persists the new one, so originals do
+  not leak across accounts.
+- **Corruption/failure fallback and legacy residue scrub:** missing, truncated,
+  wrong-version, wrong-magic, or checksum-mismatched sidecars are rejected. If
+  a sidecar write fails, restoration still works from in-memory state for the
+  current process lifetime. With flag 3 off, an untracked account whose
+  `SuperNitrous` is `999` is restored from a valid sidecar when present (and the
+  sidecar is cleared); without a valid sidecar, `999` is treated as residue
+  from older builds and scrubbed to `0` (unless the account was marked as a
+  legitimate restored `999`).
+
 ## v33 fixes (floating MOD button uses the black game button skin)
 
 `modyellow.jpg` showed the draggable floating `MOD` button still using the
@@ -945,7 +983,9 @@ in-game yellow/orange bevel plate (`mod_button`, cleaned from
   panel, Resource Manager, and config-screen buttons — and sets the `MOD`
   label to the matching light game text color (`-854536`).
 - Removed the now-unused `makeGoldGradient()` helper and the `mod_button`
-  asset extraction (the extracted GUI asset set is now 25 PNGs).
+  asset extraction. The v33 build predated the later cleanup that also removed
+  the unused `bar_frame` and `energy_bar` assets, so the current extracted
+  asset set is 23 PNGs.
 - Button size, padding, condensed typeface, letter spacing, elevation,
   drag/touch handling, and panel positioning are unchanged.
 
@@ -962,7 +1002,7 @@ in-game yellow/orange bevel plate (`mod_button`, cleaned from
 | Feature | Mechanism |
 |---|---|
 | Infinite Fuel (flag 0) | Hooks `PlayerProfile.SpendFuel` `0x616114` (return 1), `PlayerProfile.GetFuel` `0x616224` (return `FuelManager.CurrentMaxFuel 0x8286fc`). |
-| Unlimited Super Nitrous (flag 3) | Hooks `UserManager.get_currentAccount` `0x6abf78` (temporarily overrides only `Account+0x64=999` while flag 3 is on and restores the captured original on toggle off; scrubs legacy `999` residue when off), `PlayerProfile.get_BoostNitrousUsed` `0x611230` (return 0). Dynamic patches: `BoostNitrous.HaveBoostNitrous` `0x67341c` -> `mov w0,#1; ret`; `RaceCar.Initialise` gate `0x647f68` -> `nop`. |
+| Unlimited Super Nitrous (flag 3) | Hooks `UserManager.get_currentAccount` `0x6abf78` (temporarily overrides only `Account+0x64=999` while flag 3 is on and restores the captured original on toggle off, persisting the original across restarts in the app-private `.csr_modmenu_nitro_original` sidecar; scrubs legacy `999` residue when off), `PlayerProfile.get_BoostNitrousUsed` `0x611230` (return 0). Dynamic patches: `BoostNitrous.HaveBoostNitrous` `0x67341c` -> `mov w0,#1; ret`; `RaceCar.Initialise` gate `0x647f68` -> `nop`. |
 | Auto Perfect Shift (flag 4) | Hook `GearChangeLogic.CalculateChangeGearRating` `0x7f6308`; on Perfect(8)/Now(3) inside perfect window for human car -> `GearBox.GearShiftUp 0x7f4118`, `Engine.set_BustingTheEngine 0x5d3c9c`, `GearChangeLogic.GearUp 0x7f6a68`. |
 | Instant Progress (action button, no flag) | JNI `nativeInstantProgress` dispatches `OP_INSTANT_PROGRESS` on the Unity main thread. Hooks `EventPane.OnEventSelected` `0x8c2994`, `CareerModeMapScreen.OnActivate` `0x72e47c`, `OnDeactivate` `0x72f63c`, `OnEventSelected` `0x7339a8` track the active map/selected event. Action binds `RaceEventInfo.CurrentEvent` (`PopulateFromRaceEvent` `0x8a5cec`), publishes synthetic winner `RaceResultsData` to `RaceResultsTracker`, calls `PlayerProfile.RaceCompleted` `0x6168ec`, `GameStateFacade.SetPinToRaced` `0x7ec488` for World Tour pins, `DailyBattleRewardManager.GetReward`/`ApplyToProfile` + `LogDailyBattleReward` for daily battle, `PlayerProfile.RaceReward` `0x6166f4`, `BoostNitrous.DoRaceReward` `0x674278` for high stakes, and runs `CrewProgressionSetup.PostRaceSetupCrewProgressionScreen` `0x8efd08` / `PostRaceSetupForNarrativeScene` `0x8eff80`, deferred narrative, and progression popups. |
 | Fix Daily Battle (flag 6) | Dynamic patch of `PlayerProfile.GetTimeUntilNextDailyBattle` `0x613e54`: `b 0x613f80` → `b 0x613f18` (clamp negative/clock-cheat return path). Restored when unchecked. |
