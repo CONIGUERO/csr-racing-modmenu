@@ -641,22 +641,59 @@ static void rm_refresh_current_physics(void) {
     ((Fn)il2_fn(0x61837cu))(profile, 0);
 }
 
-/* UpdateCurrentPhysicsSetup computes PP synchronously for the current car and
- * writes it into that car's CurrentPPIndex (+0xa4) / TightLoopQuarterMileTime
- * (+0xa8) via CarPhysicsSetupCreator.SetPerformancePotentialStats. Temporarily
- * point the profile's selected key at the target owned car to recalculate its
- * PP (used for batch all-cars upgrade operations). Restores the key right
- * after; callers must refresh the real current car once after the loop. */
+/* Recalculate one owned car's CurrentPPIndex (+0xa4) and
+ * TightLoopQuarterMileTime (+0xa8) without mutating ProfileData's persisted
+ * CurrentlySelectedCarDBKey (+0x2a0).
+ *
+ * Verified call path from libil2cpp.so:
+ *   PlayerProfile.GetUpgradeSetupForCar 0x618124(profile, car, 0)
+ *     -> allocates a temporary CarUpgradeSetup and copies this car's
+ *        levelFitted/levelOwned upgrade statuses (uses x1=car; no selection
+ *        change, no profile+0x38 write).
+ *   CarStatsCalculator.Instance 0x835b90() -> calc*
+ *   CarStatsCalculator.CalculateStatsForHumanCarWithUpgradeSetup 0x836124
+ *     (calc, setup, 0) computes physics into calc+0x40 (PP int at +0x7c) and
+ *     the PP detail object into calc+0x68 (quarter-mile float at +0x30).
+ *     Its tail branch to SetPerformancePotentialStats 0x74a6b0 copies those
+ *     values to GetCurrentCar(profile)+0xa4/+0xa8 (the real selected car) when
+ *     profile manager is non-null.
+ * Snapshot the selected car's two PP cache fields and restore them after the
+ * call so a different car's stats never linger there, then publish the
+ * computed values on the target owned car directly. Never touches the
+ * selected-car key, so a managed abort cannot corrupt profile selection.
+ * Callers still refresh the real current car once after the loop. */
 static void rm_recalc_owned_car_pp(void *profile, void *car) {
     if (!profile || !car) return;
-    void *pd = *(void **)((char *)profile + 0x18);
-    void *key = *(void **)((char *)car + 0x10);
-    if (!pd || !key) return;
-    void *orig = *(void **)((char *)pd + 0x2a0);
-    *(void **)((char *)pd + 0x2a0) = key;
-    typedef void (*Fn)(void *, uint64_t);
-    ((Fn)il2_fn(0x61837cu))(profile, 0);
-    *(void **)((char *)pd + 0x2a0) = orig;
+    typedef void *(*GetCurrentCarFn)(void *, uint64_t);
+    void *sel_car = ((GetCurrentCarFn)il2_fn(0x60cf78u))(profile, 0);
+    int saved_pp = 0;
+    uint32_t saved_qm_bits = 0;
+    if (sel_car) {
+        saved_pp = *(int *)((char *)sel_car + 0xa4);
+        saved_qm_bits = *(uint32_t *)((char *)sel_car + 0xa8);
+    }
+    typedef void *(*GetUpgradeSetupFn)(void *, void *, uint64_t);
+    void *setup = ((GetUpgradeSetupFn)il2_fn(0x618124u))(profile, car, 0);
+    typedef void *(*GetCalcFn)(uint64_t, uint64_t);
+    void *calc = ((GetCalcFn)il2_fn(0x835b90u))(0, 0);
+    if (setup && calc) {
+        typedef void (*CalcFn)(void *, void *, uint64_t);
+        ((CalcFn)il2_fn(0x836124u))(calc, setup, 0);
+    }
+    if (sel_car) {
+        *(int *)((char *)sel_car + 0xa4) = saved_pp;
+        *(uint32_t *)((char *)sel_car + 0xa8) = saved_qm_bits;
+    }
+    if (setup && calc) {
+        void *phys = *(void **)((char *)calc + 0x40);
+        void *perf = *(void **)((char *)calc + 0x68);
+        if (phys && perf) {
+            int pp = *(int *)((char *)phys + 0x7c);
+            uint32_t qm_bits = *(uint32_t *)((char *)perf + 0x30);
+            *(int *)((char *)car + 0xa4) = pp;
+            *(uint32_t *)((char *)car + 0xa8) = qm_bits;
+        }
+    }
 }
 
 /* Rebuilding the active CarSelectScreen ("My Cars") item list refreshes its
