@@ -9,7 +9,7 @@ Bring your own copy of the base APK and the build script patches it with the men
 
 ```text
 base APK  ──►  disassemble classes.dex
-          ──►  install ModMenu.smali + patch CSRPlayerActivity.onCreate
+          ──►  install ModMenu + LangListener smali; patch activity/notification client
           ──►  assemble patched classes.dex
           ──►  build lib/arm64-v8a/libmodmenu.so
           ──►  repack APK (all unrelated entries copied byte-for-byte)
@@ -29,10 +29,15 @@ base APK  ──►  disassemble classes.dex
 - **Resource Manager** (`CARS` / `UPGRADES` tabs)
   - Give/revoke individual cars, `GIVE ALL`, `REVOKE ALL`, paging
   - Set individual upgrades to `MAX` / `0`, plus `MAX ALL` / `ZERO ALL` and all-cars actions
-- **Game-GUI skin** — built at runtime from the supplied base APK's own GUI elements:
-  carbon-fibre header strip, CSR logo, metallic `Bar_Frame` buttons/status bar,
-  orange `Bar_Energy` primary buttons/toggles, red X close badge, and the game's
-  fuel, nitrous, shift, daily-battle, car, upgrade and checkered-arrow win icons
+- **Game-GUI skin** — built at runtime from assets extracted from the supplied
+  base APK at build time: black/blue 9-patch game button skins sliced from
+  `GUIFast_SmallStuff_Tint` (normal/pressed states via `StateListDrawable`),
+  dedicated polished ON/OFF toggle switch art, carbon-fibre header strip, CSR
+  logo, red X close badge, and the game's fuel, nitrous, shift, daily-battle,
+  win, car and upgrade icons, including 7 upgrade category icons
+- **Per-app language override** (`SET LANGUAGE`) — choose System default or one
+  of 10 game locales; saved in `modmenu.cfg` and honored by patched
+  `CSRPlayerActivity.getLanguages(I)` (restart the app to apply)
 - Draggable `MOD` launcher button and persisted menu settings
 
 All native hook addresses are specific to the **5.1.5 arm64-v8a build** (versionCode
@@ -96,8 +101,13 @@ CC=/path/to/android-ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-
 ## What the build does
 
 1. Extracts `classes.dex` from the supplied base APK and disassembles it with baksmali.
-2. Installs `modmenu/ModMenu.smali` into `com/bossalien/racer01/` and adds the
-   `ModMenu.attach(activity)` call near the end of `CSRPlayerActivity.onCreate`.
+2. Runs `scripts/apply_smali_patch.py`, which installs
+   `modmenu/ModMenu.smali` and `modmenu/ModMenu$LangListener.smali` into
+   `com/bossalien/racer01/`, adds the `ModMenu.attach(activity)` call near the
+   end of `CSRPlayerActivity.onCreate`, patches `CSRPlayerActivity.getLanguages(I)`
+   to honor the mod's persisted language override, and shortens three
+   synchronous 500 ms notification-service IPC waits in `l.smali` to 50 ms to
+   avoid dialogue/cutscene UI stalls.
 3. Assembles a new `classes.dex`.
 4. Compiles `modkit/modmenu.c` + `modkit/hook.c` into `libmodmenu.so`.
 5. Extracts the required game GUI elements from the base APK's Unity assets with
@@ -120,12 +130,13 @@ Make a backup/save copy before testing; all resource actions modify the active p
 ```text
 build_modmenu.sh                One-command base APK -> signed modded APK build
 requirements.txt                Python deps for game GUI texture extraction
-modmenu/ModMenu.smali           Current v8 game-GUI mod menu smali (JNI UI layer)
+modmenu/ModMenu.smali           Current v33 game-GUI mod menu smali (JNI UI layer)
+modmenu/ModMenu$LangListener.smali  SET LANGUAGE dialog listener installed alongside ModMenu.smali
 modmenu/legacy/                 Earlier v1/v2/v4/v5 menu smali versions
 modmenu/tools/                  DexCheck / UnityDump Java inspection helpers
 modkit/                         Native modmenu.c, hook.c/h and test sources
 scripts/setup_tools.sh          Downloads smali/baksmali jars into tools/
-scripts/apply_smali_patch.py    Installs ModMenu + patches CSRPlayerActivity
+scripts/apply_smali_patch.py    Installs ModMenu + language listener; patches activity and notification timeouts
 scripts/build_dex.sh            Patches smali tree and assembles classes.dex
 scripts/build_lib.sh            Builds libmodmenu.so
 scripts/extract_gui_assets.py   Extracts game GUI elements from the supplied base APK
