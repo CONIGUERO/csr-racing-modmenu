@@ -56,8 +56,6 @@
 
 .field private cbs:[Landroid/widget/CheckBox;
 
-.field private btnClose:Landroid/widget/Button;
-
 .field private btnCloseX:Landroid/widget/TextView;
 
 .field private btnResources:Landroid/widget/Button;
@@ -3335,9 +3333,6 @@
     const/16 v1, 0xc
     invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v4
-    const/16 v1, 0x38
-    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
-    move-result v5
     const/4 v6, 0
     const/4 v2, -2
 
@@ -3903,7 +3898,6 @@
     move-result v2
 
     const/4 v3, 0
-    const/4 v4, 0
 
     if-lez v2, :zero_count
 
@@ -4003,7 +3997,6 @@
     move-result-object v10
 
     invoke-virtual {v9, v10}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
-    const v10, -1378305
     const v10, -10495745
     invoke-virtual {v9, v10}, Landroid/widget/TextView;->setTextColor(I)V
     const/high16 v10, 0x41200000
@@ -4615,13 +4608,6 @@
     return-void
 
     :not_float
-    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->btnClose:Landroid/widget/Button;
-    if-ne p1, v0, :not_close
-
-    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->hidePanel()V
-    return-void
-
-    :not_close
     iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->btnCloseX:Landroid/widget/TextView;
     if-ne p1, v0, :not_close_x
 
