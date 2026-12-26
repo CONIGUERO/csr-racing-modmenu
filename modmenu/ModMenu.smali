@@ -4408,7 +4408,7 @@
 
     sget-object v11, Lcom/bossalien/racer01/ModMenu;->UPG_ICON_NAMES:[Ljava/lang/String;
     array-length v12, v11
-    if-ge v7, v12, :upg_icon_ok
+    if-lt v7, v12, :upg_icon_ok
     const-string v11, "icon_upgrades"
     goto :upg_icon_load
 
