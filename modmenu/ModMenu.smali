@@ -1861,6 +1861,42 @@
 
 
 .method private makeToggleDrawable()Landroid/graphics/drawable/StateListDrawable;
+    .locals 6
+
+    # Dedicated game-style ON/OFF switch art extracted/prepared at build time
+    const-string v1, "toggle_on"
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->makeAssetDrawable(Ljava/lang/String;)Landroid/graphics/drawable/BitmapDrawable;
+    move-result-object v1
+    if-eqz v1, :legacy
+
+    const-string v2, "toggle_off"
+    invoke-direct {p0, v2}, Lcom/bossalien/racer01/ModMenu;->makeAssetDrawable(Ljava/lang/String;)Landroid/graphics/drawable/BitmapDrawable;
+    move-result-object v2
+    if-eqz v2, :legacy
+
+    new-instance v0, Landroid/graphics/drawable/StateListDrawable;
+    invoke-direct {v0}, Landroid/graphics/drawable/StateListDrawable;-><init>()V
+
+    const/4 v3, 0x1
+    new-array v3, v3, [I
+    const/4 v4, 0x0
+    const v5, 0x10100a0
+    aput v5, v3, v4
+    invoke-virtual {v0, v3, v1}, Landroid/graphics/drawable/StateListDrawable;->addState([ILandroid/graphics/drawable/Drawable;)V
+
+    const/4 v3, 0x0
+    new-array v3, v3, [I
+    invoke-virtual {v0, v3, v2}, Landroid/graphics/drawable/StateListDrawable;->addState([ILandroid/graphics/drawable/Drawable;)V
+    return-object v0
+
+    :legacy
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeToggleDrawableLegacy()Landroid/graphics/drawable/StateListDrawable;
+    move-result-object v0
+    return-object v0
+.end method
+
+
+.method private makeToggleDrawableLegacy()Landroid/graphics/drawable/StateListDrawable;
     .locals 12
 
     new-instance v0, Landroid/graphics/drawable/StateListDrawable;

@@ -122,6 +122,37 @@ more issues were fixed:
   not opened over a crew/narrative cutscene screen.
 - added final-screen and XP database log lines for diagnostics.
 
+### v30 fixes (replace button-pill toggle switches with dedicated switch art)
+
+`modswitches.jpg` showed the main-panel ON/OFF state as a flat white/grey
+circle sitting on top of the black/blue button skins. v30 replaces the
+LayerDrawable toggle background with dedicated 46x26dp switch artwork
+(184x104px RGBA, generated in `scripts/extract_gui_assets.py` at build time
+as `toggle_on.png` / `toggle_off.png`):
+
+- **Track:** recessed capsule with vertical bevel gradient and double rim;
+  OFF is gunmetal/dark steel, ON is a cyan-lit capsule with outer cyan rim
+  glow and top highlight gloss.
+- **Knob:** 19.2dp circular knob instead of a flat circle: OFF is a domed
+  brushed-steel knob with specular highlight/inner rings; ON is a glossy
+  white-to-cyan glass knob with cyan halo and dark teal outline.
+- **State markers:** subtle `O` ring on the uncovered OFF side and a short
+  `|` bar on the uncovered ON side, so the switch also reads clearly in
+  grayscale.
+- `ModMenu.makeToggleDrawable()` now loads `toggle_on` / `toggle_off` via
+  `makeAssetDrawable()` into the checked-state `StateListDrawable`; the old
+  layered implementation is retained only as `makeToggleDrawableLegacy()`
+  fallback if an asset fails to load. Behaviour, layout size (46x26dp) and
+  click handling are unchanged.
+
+### v30 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v30.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `4020ba28fa67d22963fb35c746fcb69f189e17f74f4212f13dbee184a328f4d8`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v29 fixes (restore list viewport and compact the tabs)
 
 `modsquished1.jpg` / `modsquished2.jpg` showed the v28 list card collapsed to
