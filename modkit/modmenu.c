@@ -175,6 +175,7 @@ static volatile int g_car_owned[RM_MAX_CARS];
 static volatile int g_upg_levels[8];
 static char g_selected_name[192] = "None";
 static char g_selected_key[96] = "";
+static pthread_mutex_t g_selected_mu = PTHREAD_MUTEX_INITIALIZER;
 
 enum {
     OP_NONE = 0,
@@ -619,8 +620,10 @@ static void rm_refresh_owned_and_selected(void) {
         if (sel) sel_owned = rm_find_owned_car(pd, sel);
     }
 
+    char sel_key[96] = "";
+    char sel_name[192] = "None";
     if (sel) {
-        copy_il2str_mutf8(sel, g_selected_key, sizeof(g_selected_key));
+        copy_il2str_mutf8(sel, sel_key, sizeof(sel_key));
         int found = -1;
         for (int j = 0; j < g_car_count; j++) {
             if (il2_str_eq(sel, g_cars[j].key_ptr)) {
@@ -629,16 +632,20 @@ static void rm_refresh_owned_and_selected(void) {
             }
         }
         if (found >= 0) {
-            snprintf(g_selected_name, sizeof(g_selected_name), "%s", g_cars[found].display);
+            snprintf(sel_name, sizeof(sel_name), "%s", g_cars[found].display);
         } else {
-            copy_il2str_mutf8(sel, g_selected_name, sizeof(g_selected_name));
-            if (g_selected_name[0] == 0)
-                snprintf(g_selected_name, sizeof(g_selected_name), "None");
+            copy_il2str_mutf8(sel, sel_name, sizeof(sel_name));
+            if (sel_name[0] == 0)
+                snprintf(sel_name, sizeof(sel_name), "None");
         }
     } else {
-        snprintf(g_selected_name, sizeof(g_selected_name), "None");
-        g_selected_key[0] = 0;
+        snprintf(sel_name, sizeof(sel_name), "None");
+        sel_key[0] = 0;
     }
+    pthread_mutex_lock(&g_selected_mu);
+    memcpy(g_selected_name, sel_name, sizeof(g_selected_name));
+    memcpy(g_selected_key, sel_key, sizeof(g_selected_key));
+    pthread_mutex_unlock(&g_selected_mu);
 
     for (int t = 0; t < 8; t++)
         __atomic_store_n(&g_upg_levels[t], 0, __ATOMIC_RELAXED);
@@ -1779,5 +1786,9 @@ Java_com_bossalien_racer01_ModMenu_nativeGetSelectedCarName(JNIEnv *env, jclass 
     if (rm_ready_or_init() != 0) return NULL;
     if (!__atomic_load_n(&g_state_valid, __ATOMIC_ACQUIRE))
         rm_dispatch_sync(OP_REFRESH_CARS, 0, 0, NULL);
-    return (*env)->NewStringUTF(env, g_selected_name);
+    char buf[192];
+    pthread_mutex_lock(&g_selected_mu);
+    memcpy(buf, g_selected_name, sizeof(buf));
+    pthread_mutex_unlock(&g_selected_mu);
+    return (*env)->NewStringUTF(env, buf);
 }
