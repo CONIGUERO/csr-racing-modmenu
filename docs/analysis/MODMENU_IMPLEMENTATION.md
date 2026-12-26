@@ -122,6 +122,41 @@ more issues were fixed:
   not opened over a crew/narrative cutscene screen.
 - added final-screen and XP database log lines for diagnostics.
 
+### v22 fixes (exact in-game black/blue button skins via 9-patch)
+
+Replaced the v21 procedural button gradients with the game's actual button
+artwork, reversed from the `GUIFast_SmallStuff_Tint` UI atlas used by the
+in-game Options screen and Confirm dialog (`buttonsref*.jpg`):
+
+- **Black glossy normal** (`btn_black_normal.png`, 36x66): rounded left cap
+  (82,266)-(98,332) + 4px stretchable center strip (433,140)-(437,206) +
+  mirrored right cap;
+- **Black pressed** (`btn_black_pressed.png`, 36x66): flat black/grey-outline
+  cap (82,137)-(98,203) + strip (428,140)-(432,206) + mirrored cap;
+- **Blue glossy normal** (`btn_blue_normal.png`, 48x80): cyan glowing cap
+  (109,260)-(131,340) + strip (423,134)-(427,214) + mirrored cap;
+- **Blue flat pressed** (`btn_blue_pressed.png`, 34x72): cap
+  (50,135)-(65,207) + strip (438,138)-(442,210) + mirrored cap.
+
+`scripts/extract_gui_assets.py` now extracts these four 9-patch skins at build
+time. `ModMenu.smali` builds the serialized 9-patch chunk
+(`makeNinePatchChunk`), loads the PNG as a `NinePatchDrawable`
+(`makeNinePatchDrawable`, bitmap density pinned to the display density so the
+game's native pixel scale is kept), and wires normal/pressed states through
+`StateListDrawable`. `makeButton`, tabs, primary buttons and main option rows
+now use these exact skins (main rows use the black glossy skin; toggles use the
+black/blue glossy tracks; active tabs/primary actions use blue; secondary
+actions use black). The v21 procedural gradients remain only as fallback if an
+asset cannot be loaded.
+
+### v22 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v22.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `07ffc122b756757c1fe65d3e611927fb4daf3afb6b148de39b7716ffabfa1c30`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v21 fixes (black and blue game-style buttons)
 
 Restyled the mod menu controls after the game's black and blue buttons

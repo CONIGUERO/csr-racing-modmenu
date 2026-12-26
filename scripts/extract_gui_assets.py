@@ -219,6 +219,44 @@ def main() -> None:
         _crop(textures["GUIFast_SmallStuff_Tint"], (200, 305, 256, 360)),
         Image,
     )
+
+    # Exact game UI button skins reversed from the GUIFast_SmallStuff_Tint
+    # atlas (the same atlas used by the in-game Options screen and Confirm
+    # dialog).  Each button is a 9-patch assembled from the atlas's rounded
+    # left cap + 4px stretchable middle strip + horizontally mirrored right
+    # cap.  ModMenu.smali stretches them with NinePatchDrawable and swaps to
+    # the pressed 9-patch through a StateListDrawable.
+    tint = textures["GUIFast_SmallStuff_Tint"]
+
+    def _button9(cap_box, strip_box):
+        cap = _crop(tint, cap_box)
+        strip = _crop(tint, strip_box)
+        right = cap.transpose(Image.FLIP_LEFT_RIGHT)
+        out = Image.new(
+            "RGBA", (cap.width + strip.width + right.width, cap.height),
+            (0, 0, 0, 0),
+        )
+        out.alpha_composite(cap, (0, 0))
+        out.alpha_composite(strip, (cap.width, 0))
+        out.alpha_composite(right, (cap.width + strip.width, 0))
+        return out
+
+    # black glossy (Options screen normal button)
+    assets["btn_black_normal"] = _button9(
+        (82, 266, 98, 332), (433, 140, 437, 206)
+    )
+    # black flat with grey border (pressed / selected black button)
+    assets["btn_black_pressed"] = _button9(
+        (82, 137, 98, 203), (428, 140, 432, 206)
+    )
+    # cyan glossy (Confirm dialog normal button)
+    assets["btn_blue_normal"] = _button9(
+        (109, 260, 131, 340), (423, 134, 427, 214)
+    )
+    # cyan flat (Confirm dialog pressed button)
+    assets["btn_blue_pressed"] = _button9(
+        (50, 135, 65, 207), (438, 138, 442, 210)
+    )
     assets["bar_frame"] = _crop(textures["Bar_Frame"], (0, 0, 176, 44))
     assets["energy_bar"] = _crop(textures["Bar_Energy"], (0, 0, 172, 40))
 
