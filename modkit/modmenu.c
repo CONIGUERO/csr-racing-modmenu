@@ -93,11 +93,65 @@ static void apply_one_dyn(int idx, int enable) {
     }
 }
 
+/* Account+0x64 (SuperNitrous) is part of the saved Account object.  Writing
+ * 999 into it and forgetting the previous value made the boost nitrous effect
+ * stick forever after the toggle was turned off (and even after restarts).
+ * Track the account we touched, remember its pre-mod value and restore it as
+ * soon as the flag goes off.  999 without tracked state is residue from older
+ * builds and is scrubbed back to 0. */
+static pthread_mutex_t g_nitro_mu = PTHREAD_MUTEX_INITIALIZER;
+static void *g_nitro_acct = NULL;
+static int32_t g_nitro_original = 0;
+static int g_nitro_have_original = 0;
+
+static void nitro_restore_locked(void) {
+    if (g_nitro_acct) {
+        volatile int32_t *slot =
+            (volatile int32_t *)((char *)g_nitro_acct + 0x64);
+        if (*slot == 999)
+            *slot = g_nitro_have_original ? g_nitro_original : 0;
+    }
+    g_nitro_acct = NULL;
+    g_nitro_original = 0;
+    g_nitro_have_original = 0;
+}
+
+static void nitro_sync_flag_state(int enable) {
+    pthread_mutex_lock(&g_nitro_mu);
+    if (!enable)
+        nitro_restore_locked();
+    pthread_mutex_unlock(&g_nitro_mu);
+}
+
+static void nitro_touch_account(void *acct) {
+    pthread_mutex_lock(&g_nitro_mu);
+    volatile int32_t *slot = (volatile int32_t *)((char *)acct + 0x64);
+    if (flag_on(FLAG_SUPER_NITROUS)) {
+        if (g_nitro_acct != acct) {
+            if (g_nitro_acct)
+                nitro_restore_locked();
+            g_nitro_acct = acct;
+            /* 999 cannot be distinguished from residue of an older build;
+             * treat it as contaminated instead of preserving it as "original". */
+            g_nitro_original = (*slot == 999) ? 0 : *slot;
+            g_nitro_have_original = 1;
+        }
+        if (*slot != 999)
+            *slot = 999;
+    } else if (g_nitro_acct == acct) {
+        nitro_restore_locked();
+    } else if (*slot == 999) {
+        *slot = 0; /* scrub residue left by older builds */
+    }
+    pthread_mutex_unlock(&g_nitro_mu);
+}
+
 static void apply_flag_patches(void) {
     int nitro = flag_on(FLAG_SUPER_NITROUS);
     apply_one_dyn(0, nitro); /* HaveBoostNitrous */
     apply_one_dyn(1, nitro); /* RaceCar.Initialise eligibility gate */
     apply_one_dyn(2, flag_on(FLAG_FIX_DAILY_BATTLE)); /* Daily Battle clock clamp */
+    nitro_sync_flag_state(nitro);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1285,9 +1339,11 @@ static void *(*volatile orig_get_account)(void *);
 static void *hook_get_account(void *self) {
     if (!orig_get_account) return NULL;
     void *acct = orig_get_account(self);
-    if (acct && flag_on(FLAG_SUPER_NITROUS)) {
-        /* Account +0x64 = SuperNitrous. Do NOT touch +0x5c Gold/+0x60 Cash. */
-        *(int32_t *)((char *)acct + 0x64) = 999;
+    if (acct) {
+        /* Account +0x64 = SuperNitrous. Do NOT touch +0x5c Gold/+0x60 Cash.
+         * nitro_touch_account() applies/restores the override and keeps the
+         * value from sticking in the persisted account after toggle off. */
+        nitro_touch_account(acct);
     }
     return acct;
 }

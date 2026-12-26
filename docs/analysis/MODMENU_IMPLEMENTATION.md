@@ -147,6 +147,38 @@ rings/highlight read like a smaller reflected button inside the knob, and the
 - SHA-256: `6f609b7b2d7aaaca56856fe5a88c2eb0b06c3a8d51b767b5caafd540fb317d30`
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
+### v32 fix (Unlimited Super Nitrous no longer sticks after toggle off)
+
+`nitrousfail.jpg` showed `Unlimited Super Nitrous` toggled OFF (`flags=0x10`)
+while the High Stakes screen still displayed `YOU HAVE BOOST NITROUS!`, even
+after restarting the game. Root cause: `hook_get_account` wrote `999` directly
+into `Account+0x64` (SuperNitrous), which is part of the persisted `Account`
+object saved by `UserManager`. Turning the flag off restored the code patches
+(`HaveBoostNitrous` / `RaceCar.Initialise`) but never restored the overwritten
+account count, so `HaveBoostNitrous`'s normal `BoostNitrousUsed < SuperNitrous`
+check (`0 < 999`) kept reporting boost nitrous forever and the value survived
+restarts.
+
+- `hook_get_account` now routes through `nitro_touch_account()`, which tracks
+  the `Account*` it modified and remembers its pre-mod `SuperNitrous` value
+  before writing `999` (only while flag 3 is on).
+- When flag 3 is turned off, `apply_flag_patches()` calls
+  `nitro_sync_flag_state(0)` to restore that account's original `SuperNitrous`
+  value immediately (mutex-protected against the Unity thread).
+- A `999` value encountered while the flag is off (or as the starting value of
+  an account that was contaminated by an older build) is treated as mod
+  residue and scrubbed back to `0`, repairing existing saves as soon as
+  `get_currentAccount` is next called.
+- `BoostNitrousUsed` hook and the two dynamic code patches are unchanged.
+
+### v32 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v32.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `1a3ee3c4e240ff161fa883f105422ad7ca24f75bb5912845e51233a18bc8ad2a`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v30 fixes (replace button-pill toggle switches with dedicated switch art)
 
 `modswitches.jpg` showed the main-panel ON/OFF state as a flat white/grey
@@ -897,7 +929,7 @@ Fixed by adding `mod_hook_install_b_ex` / `mod_hook_install_b_offset_ex` in `hoo
 | Feature | Mechanism |
 |---|---|
 | Infinite Fuel (flag 0) | Hooks `PlayerProfile.SpendFuel` `0x616114` (return 1), `PlayerProfile.GetFuel` `0x616224` (return `FuelManager.CurrentMaxFuel 0x8286fc`). |
-| Unlimited Super Nitrous (flag 3) | Hooks `UserManager.get_currentAccount` `0x6abf78` (writes only `Account+0x64=999`), `PlayerProfile.get_BoostNitrousUsed` `0x611230` (return 0). Dynamic patches: `BoostNitrous.HaveBoostNitrous` `0x67341c` -> `mov w0,#1; ret`; `RaceCar.Initialise` gate `0x647f68` -> `nop`. |
+| Unlimited Super Nitrous (flag 3) | Hooks `UserManager.get_currentAccount` `0x6abf78` (temporarily overrides only `Account+0x64=999` while flag 3 is on and restores the captured original on toggle off; scrubs legacy `999` residue when off), `PlayerProfile.get_BoostNitrousUsed` `0x611230` (return 0). Dynamic patches: `BoostNitrous.HaveBoostNitrous` `0x67341c` -> `mov w0,#1; ret`; `RaceCar.Initialise` gate `0x647f68` -> `nop`. |
 | Auto Perfect Shift (flag 4) | Hook `GearChangeLogic.CalculateChangeGearRating` `0x7f6308`; on Perfect(8)/Now(3) inside perfect window for human car -> `GearBox.GearShiftUp 0x7f4118`, `Engine.set_BustingTheEngine 0x5d3c9c`, `GearChangeLogic.GearUp 0x7f6a68`. |
 | Instant Progress (action button, no flag) | JNI `nativeInstantProgress` dispatches `OP_INSTANT_PROGRESS` on the Unity main thread. Hooks `EventPane.OnEventSelected` `0x8c2994`, `CareerModeMapScreen.OnActivate` `0x72e47c`, `OnDeactivate` `0x72f63c`, `OnEventSelected` `0x7339a8` track the active map/selected event. Action binds `RaceEventInfo.CurrentEvent` (`PopulateFromRaceEvent` `0x8a5cec`), publishes synthetic winner `RaceResultsData` to `RaceResultsTracker`, calls `PlayerProfile.RaceCompleted` `0x6168ec`, `GameStateFacade.SetPinToRaced` `0x7ec488` for World Tour pins, `DailyBattleRewardManager.GetReward`/`ApplyToProfile` + `LogDailyBattleReward` for daily battle, `PlayerProfile.RaceReward` `0x6166f4`, `BoostNitrous.DoRaceReward` `0x674278` for high stakes, and runs `CrewProgressionSetup.PostRaceSetupCrewProgressionScreen` `0x8efd08` / `PostRaceSetupForNarrativeScene` `0x8eff80`, deferred narrative, and progression popups. |
 | Fix Daily Battle (flag 6) | Dynamic patch of `PlayerProfile.GetTimeUntilNextDailyBattle` `0x613e54`: `b 0x613f80` → `b 0x613f18` (clamp negative/clock-cheat return path). Restored when unchecked. |
