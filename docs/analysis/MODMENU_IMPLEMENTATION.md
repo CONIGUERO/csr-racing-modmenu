@@ -122,6 +122,40 @@ more issues were fixed:
   not opened over a crew/narrative cutscene screen.
 - added final-screen and XP database log lines for diagnostics.
 
+### v25 fixes (buttons rendered as plain stretched bitmaps — chunk byte order)
+
+v24 started correctly but every 9-patch button rendered as a distorted
+lens/capsule (see `modhorrible.jpg`): the whole bitmap was stretched uniformly
+instead of preserving the fixed caps. Root cause: the embedded
+`Res_png_9patch` chunks were copied straight from the aapt2 `.flat` `npTc`
+chunk, which is in **PNG/file byte order** (big-endian padding, xDivs/yDivs
+and colors, as produced by `Res_png_9patch::deviceToFile()`).
+`NinePatchDrawable(Resources, Bitmap, byte[], Rect, String)` calls
+`validateNinePatchChunk()` → `Res_png_9patch::deserialize()`, which only sets
+`wasDeserialized` and recomputes the offsets; it does **not** call
+`fileToDevice()` (that conversion is normally done by `BitmapFactory` when
+loading a `.9.png` resource). As a result the runtime saw byte-swapped divs
+(e.g. `16` as `0x10000000`), ignored all internal patch boundaries, and
+stretched the entire 36x66 / 48x80 tile to the view bounds — producing the
+capsule/lens shapes.
+
+v25 swaps padding, xDivs, yDivs and colors to little-endian device order in
+`ModMenu.getButtonChunk(int)` (offsets remain LE as serialized). Verified
+decoded chunks: black normal/pressed xDivs `[16,20]`, yDivs `[8,58]` on a
+36x66 tile; blue normal xDivs `[22,26]`, yDivs `[10,70]` on 48x80; blue
+pressed xDivs `[15,19]`, yDivs `[9,63]` on 34x72; padding `(12,12,8,8)`.
+A software 9-patch preview at the mod-menu and reference-button sizes now
+matches the crisp small-radius black glossy / pressed black / cyan glowing /
+flat blue buttons in `buttonsref*.jpg`.
+
+### v25 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v25.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `42e1affc1956d34ee79a1bf934db0cfdd14b50709010796a73610e6965f84491`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v24 fixes (startup VerifyError in getButtonChunk)
 
 v23 still crashed in `CSRPlayerActivity.onCreate` with:
