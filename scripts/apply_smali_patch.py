@@ -36,13 +36,20 @@ def patch_notification_client(pkg: Path) -> None:
     # CSRNotificationServiceClient (methods b, c, and f).
     import re
     pattern = re.compile(r"(const-wide/16\s+v\d+,\s*)0x1f4\b")
+    patched_pattern = re.compile(r"const-wide/16\s+v\d+,\s*0x32\b")
     new_text, count = pattern.subn(r"\g<1>0x32", text)
-    if count != 3:
-        raise SystemExit(
-            f"expected 3 notification client timeout constants in {client}, found {count}"
-        )
-    client.write_text(new_text)
-    print(f"patched notification client timeouts (500 ms -> 50 ms): {client}")
+    patched_count = len(patched_pattern.findall(text))
+    if count == 3 and patched_count == 0:
+        client.write_text(new_text)
+        print(f"patched notification client timeouts (500 ms -> 50 ms): {client}")
+        return
+    if count == 0 and patched_count == 3:
+        print(f"notification client timeouts already patched: {client}")
+        return
+    raise SystemExit(
+        f"unexpected notification client timeout constants in {client}: "
+        f"found {count} at 0x1f4 (expected 3) and {patched_count} already at 0x32"
+    )
 
 
 def patch_language_override(pkg: Path) -> None:
@@ -69,11 +76,11 @@ def patch_language_override(pkg: Path) -> None:
         "    :cond_6\n"
         "    invoke-static {p0}, Lcom/bossalien/racer01/ModMenu;->getLanguageOverride(Landroid/content/Context;)Ljava/lang/String;\n"
         "\n"
-        "    move-result-object p1\n"
+        "    move-result-object v0\n"
         "\n"
-        "    if-eqz p1, :no_language_override\n"
+        "    if-eqz v0, :no_language_override\n"
         "\n"
-        "    return-object p1\n"
+        "    return-object v0\n"
         "\n"
         "    :no_language_override\n"
         "    invoke-static {}, Ljava/util/Locale;->getDefault()Ljava/util/Locale;\n"
