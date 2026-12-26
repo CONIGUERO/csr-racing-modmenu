@@ -1270,41 +1270,6 @@
 .end method
 
 
-.method private makeGoldGradient()Landroid/graphics/drawable/GradientDrawable;
-    .locals 5
-
-    new-instance v0, Landroid/graphics/drawable/GradientDrawable;
-    invoke-direct {v0}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
-
-    const/4 v1, 0x3
-    new-array v1, v1, [I
-    const/4 v2, 0x0
-    const v3, -7606
-    aput v3, v1, v2
-    const/4 v2, 0x1
-    const v3, -678365
-    aput v3, v1, v2
-    const/4 v2, 0x2
-    const v3, -2526705
-    aput v3, v1, v2
-    invoke-virtual {v0, v1}, Landroid/graphics/drawable/GradientDrawable;->setColors([I)V
-
-    sget-object v1, Landroid/graphics/drawable/GradientDrawable$Orientation;->TOP_BOTTOM:Landroid/graphics/drawable/GradientDrawable$Orientation;
-    invoke-virtual {v0, v1}, Landroid/graphics/drawable/GradientDrawable;->setOrientation(Landroid/graphics/drawable/GradientDrawable$Orientation;)V
-
-    const/16 v1, 0xa
-    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
-    move-result v1
-    int-to-float v1, v1
-    invoke-virtual {v0, v1}, Landroid/graphics/drawable/GradientDrawable;->setCornerRadius(F)V
-
-    const/4 v1, 0x2
-    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
-    move-result v1
-    const v2, -15002616
-    invoke-virtual {v0, v1, v2}, Landroid/graphics/drawable/GradientDrawable;->setStroke(II)V
-    return-object v0
-.end method
 
 
 .method private makeSteelGradient()Landroid/graphics/drawable/GradientDrawable;
@@ -2360,21 +2325,11 @@
     move-result-object v0
     iput-object v0, p0, Lcom/bossalien/racer01/ModMenu;->floatingButton:Landroid/widget/Button;
 
-    # Game's yellow/orange button plate (tik: cleaned in-game '+' button)
-    const-string v1, "mod_button"
-    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->makeAssetDrawable(Ljava/lang/String;)Landroid/graphics/drawable/BitmapDrawable;
-    move-result-object v1
-    if-eqz v1, :bg_fallback
-    invoke-virtual {v0, v1}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
-    goto :bg_done
-
-    :bg_fallback
-    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeGoldGradient()Landroid/graphics/drawable/GradientDrawable;
+    # Reuse the same black game button skin as the rest of the mod menu
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeSteelBg()Landroid/graphics/drawable/Drawable;
     move-result-object v1
     invoke-virtual {v0, v1}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
-
-    :bg_done
-    const v1, -15068410
+    const v1, -854536
     invoke-virtual {v0, v1}, Landroid/widget/TextView;->setTextColor(I)V
     const/high16 v1, 0x41800000
     invoke-virtual {v0, v1}, Landroid/widget/TextView;->setTextSize(F)V

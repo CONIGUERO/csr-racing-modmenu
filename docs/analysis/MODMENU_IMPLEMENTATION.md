@@ -179,6 +179,30 @@ restarts.
 - SHA-256: `1a3ee3c4e240ff161fa883f105422ad7ca24f75bb5912845e51233a18bc8ad2a`
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
+### v33 fixes (floating MOD button uses the black game button skin)
+
+`modyellow.jpg` showed the draggable floating `MOD` button still using the
+in-game yellow/orange bevel plate (`mod_button`, cleaned from
+`GUIFast_BigButtons`) with dark text and a gold gradient fallback.
+
+- `createFloatingButton()` now styles the button with `makeSteelBg()` — the
+  same black game 9-patch button skin (`btn_black_normal` /
+  `btn_black_pressed` via `makeBlackButtonBg()`) already used by the main
+  panel, Resource Manager, and config-screen buttons — and sets the `MOD`
+  label to the matching light game text color (`-854536`).
+- Removed the now-unused `makeGoldGradient()` helper and the `mod_button`
+  asset extraction (the extracted GUI asset set is now 25 PNGs).
+- Button size, padding, condensed typeface, letter spacing, elevation,
+  drag/touch handling, and panel positioning are unchanged.
+
+### v33 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v33.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `afed4908d90f6b327016448686594710430bff2d1de2a4b4b71ced4adbdd1562`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v30 fixes (replace button-pill toggle switches with dedicated switch art)
 
 `modswitches.jpg` showed the main-panel ON/OFF state as a flat white/grey

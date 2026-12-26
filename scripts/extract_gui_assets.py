@@ -351,21 +351,6 @@ def _square(img, Image, size=64, margin=4):
     return out
 
 
-def _clean_mod_button(img, image_mod):
-    """Remove the '+' glyph from the in-game yellow button, leaving its plate."""
-    work = img.copy()
-    px = work.load()
-    for y in range(14, 49):
-        left = px[17, y]
-        right = px[47, y]
-        for x in range(18, 47):
-            t = (x - 17) / 30.0
-            px[x, y] = tuple(
-                int(left[i] * (1 - t) + right[i] * t) for i in range(3)
-            ) + (255,)
-    return work
-
-
 def _make_header_bar(img, Image):
     """Tile the game's carbon-fibre bar texture horizontally into a header strip."""
     tile = img.convert("RGBA")
@@ -415,9 +400,6 @@ def main() -> None:
     assets: dict[str, object] = {}
     assets["header_bar"] = _make_header_bar(textures["top-bar-2"], Image)
     assets["logo_csr"] = _crop(textures["LogoAtlas"], (0, 861, 415, 1023))
-    assets["mod_button"] = _clean_mod_button(
-        _crop(textures["GUIFast_BigButtons"], (0, 63, 64, 125)), Image
-    )
     assets["close_x"] = _square(
         _crop(textures["GUIFast_SmallStuff_Tint"], (200, 305, 256, 360)),
         Image,
