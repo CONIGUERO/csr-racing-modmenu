@@ -1,6 +1,156 @@
-# CSR Racing 5.1.5 — Mod Menu Implementation (v8: Instant Progress action)
+# CSR Racing 5.1.5 — Mod Menu Implementation (latest: v33)
 
-## v8 Instant Progress (current)
+> **Where to start:** The latest build is **v33** (floating MOD button uses the
+> black game button skin). Version history below is ordered chronologically from
+> **v2 (oldest)** to **v33 (newest)**; where recorded, each version's artifacts
+> follow its changes. (v3/v4 fix notes are in the **Startup crash fix** and
+> **Final artifacts (v4)** sections.) The detailed **v8 Instant Progress**
+> section describes the Instant Progress feature introduced in v8; v9–v33 record
+> the fixes and UI changes built on it. Reference sections (native hooks, build
+> pipeline, and verification) are at the end of the document.
+
+## v2 corrections
+
+1. **Draggable MOD button fixed** — `ModMenu.handleTouch` rewritten: uses `getActionMasked`, raw-coordinate delta + touch slop, moves with `view.setX/setY` clamped to screen, click only fires on tap (`performClick`) and not after drag; touch events are consumed.
+2. **Old Unlock / Free Cars and Free / Max Upgrades toggles removed** — main panel now has 4 flags only (IDs preserved; Instant Win Race `5` was later replaced by the Instant Progress button in v8): Infinite Fuel `0`, Unlimited Super Nitrous `3`, Auto Perfect Shift `4`, Fix Daily Battle `6`. Legacy flags 1/2/5 are ignored/masked from config. Their old hooks (GetOwnedCar auto-grant, GetCurrentCar/GetCurrentCarUpgradeSetup auto-max, upgrade cost getters) and free car-purchase patches were removed.
+3. **Resource Manager panel added** (`RESOURCES` button):
+   - **CARS tab**: paginated list of runtime `CarDatabase.GetAllCars` entries (~163, 20/page), each row toggles give/revoke for that car; `GIVE ALL` / `REVOKE ALL` buttons; page/owned status label.
+   - **UPGRADES tab** (applies to currently selected owned car): per-type rows (`Engine`, `Turbo`, `Intake`, `Nitrous`, `Body`, `Tires`, `Transmission`) with current level `LVL n/5` and `MAX`/`0` buttons; `MAX ALL`/`ZERO ALL` for current car; `ALL CARS MAX`/`ALL CARS ZERO` for all owned cars.
+   - Revocation is clean: cars are removed from `CarsOwned` + `NewCars`, `LastAcquiredCar` cleared, selected car replaced with highest-PP remaining owned car (or database default starter key if none), cached setup/physics rebuilt, profile save requested. Upgrades reset `levelOwned`, `levelFitted`, and `evoOwned` to 0 (max sets all to 5); cached setup/physics rebuilt, save requested. Money/gold balances are never touched.
+4. **Unlimited Super Nitrous now works in all races** — in addition to forcing `HaveBoostNitrous=1`, `Account.SuperNitrous(+0x64)=999` and `BoostNitrousUsed=0`, flag 3 dynamically NOPs the remaining race eligibility branch in `RaceCar.Initialise` at `0x647f68` (`tbz w0,#0,0x647f94` `0x36000160` -> `nop` `0xd503201f`). Human car (`w19&1`) falls through to `ApplySuperNitrous(creator, 1.0f)`; AI still uses factor `0.0f` and returns early. HUD/input/activation are automatic once `Engine+0x80` (+0x84) and `Wheels+0x38` are set. Normal-race rewards skip `DoRaceReward` because `IsHighStakesEvent` is unchanged, so boss-challenge state/used count are not mutated. Patches restored when toggle off.
+
+## Startup crash fix (hook install race)
+
+`startcrash.log` showed SIGSEGV at `pc=0` on UnityMain while `nativeInit()` was still installing inline hooks. Each hook was patched to its replacement before the corresponding `orig_*` trampoline pointer was assigned, so a concurrent UnityMain call into an already-patched function (e.g. `get_BoostNitrousUsed`/`get_currentAccount`) jumped to the replacement, which called a still-NULL original pointer.
+
+Fixed by adding `mod_hook_install_b_ex` / `mod_hook_install_b_offset_ex` in `hook.c`: the trampoline pointer is published atomically into the `orig_*` slot **before** the target instruction is patched. All hook wrappers also null-check their original pointers. No post-install assignment block remains.
+- `v4` fixes Resource Manager upgrade PP refresh: `rm_apply_all_cars_upgrades_action` now recalculates every owned car's `CurrentPPIndex +0xa4` / `TightLoopQuarterMileTime +0xa8` (temporarily pointing `ProfileData.CurrentlySelectedCarDBKey +0x2a0` at each car and calling `UpdateCurrentPhysicsSetup 0x61837c`, which writes PP via `SetPerformancePotentialStats 0x74a6b0`), then restores/refreshes the real current car. A deferred hook on `CarSelectScreen.Update 0x74fc0c` rebuilds the active My Cars list (`CarSelectScreen.Rebuild 0x74f8b0`) after upgrade actions so PP labels refresh without leaving the screen.
+- `v3` adds the **Fix Daily Battle** checkbox (flag id `6`, config key `dailybattle`): dynamically patches/unpatches `PlayerProfile.GetTimeUntilNextDailyBattle` at file offset `0x613e54` (`0x1400004b` `b 0x613f80` ↔ `0x14000031` `b 0x613f18` clamp path).
+- Signed with `work/dailybattle.keystore` (alias `dailybattle`, pass `dailybattle`), v1/v2/v3 verified.
+- Original package name `com.naturalmotion.csrracing` preserved (use an app cloner for side-by-side install).
+- Only changes: patched `classes.dex` (new `com.bossalien.racer01.ModMenu` v2 + existing attach call at end of `CSRPlayerActivity.onCreate`) and new deflated `lib/arm64-v8a/libmodmenu.so`.
+- Original `libil2cpp.so`, `AndroidManifest.xml`, `resources.arsc` (still ZIP_STORED), and all other entries copied unchanged.
+
+## Final artifacts (v4)
+
+- `work/CSR-Racing-v5.1.5-ModMenu-v4-oldui.apk` (also copied to `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `da2e6790248f8788ac542ded532503e1f0497722ce93d0921330201e6972ac89`
+
+## v5 UI redesign
+
+Redesigned the whole in-game overlay to replace the flat/dated panel shown in
+`modmenudesign1.jpg`:
+
+- **Theme:** dark navy vertical gradient panels, rounded corners, cyan accent bar,
+  elevated cards, high-contrast typography, and a cyan-gradient `MOD` launcher button.
+- **Main panel:**
+  - Header with accent bar, `CSR MOD MENU` title, top-right `×` close button, and the
+    `native=OK  flags=0x...` status shown as a compact monospace pill.
+  - Feature toggles are now full-row cards with a custom animated-looking pill
+    switch (drawn with `StateListDrawable` + rounded layers) instead of default
+    Android checkboxes. Tapping anywhere on a row toggles the feature.
+  - Compact footer with `ALL ON` (primary cyan), `ALL OFF`, and accent-outlined
+    `RESOURCES` buttons, sized to fit the landscape game screen.
+- **Resource Manager:**
+  - Matching styled header, active/inactive tab highlighting for `CARS` / `UPGRADES`,
+    card-styled list rows, single-line ellipsized status line, and a compact fixed-height
+    scroll area so the panel fits on screen.
+  - Shared styled button/card helpers for cars, upgrades, paging, and footer actions.
+- **Behavior preserved:** all 5 flags, config persistence, drag-to-move `MOD` button,
+  resource manager commands, and JNI/native symbols are unchanged.
+
+### v5 artifacts
+
+- `work/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `4d8981297d0a9d81aa4d3339f98b7da422e90ac1778f9bc48750f59de2ce484d`
+- Previous signed v4 backup: `work/CSR-Racing-v5.1.5-ModMenu-v4-oldui.apk`
+- Same package name `com.naturalmotion.csrracing`; use an app cloner for a side-by-side
+  install. `resources.arsc` remains `ZIP_STORED`; core game files unchanged.
+
+## v6 Resources redesign
+
+- **Wider Resource Manager:** panel width is now `min(screenWidth - 24dp, max(320dp, 72% screenWidth))`
+  so the tab uses much more horizontal space while staying inside screen margins.
+- **Browser-style tabs:** compact `CARS` / `UPGRADES` tabs with top-rounded corners sit in a
+  left-aligned tab strip above a divider and a styled content pane card. Active tab uses the
+  cyan gradient; inactive tab is dark with muted text.
+- **Cars tab:**
+  - Single compact toolbar row: `GIVE ALL`, `REVOKE ALL`, centered page/owned counter, `PREV`, `NEXT`.
+  - Cars are now styled list cards (owned cards get a cyan-tinted fill/stroke and `OWNED` pill;
+    unowned cards get a dark card and `ADD`), with the whole row tappable.
+  - Compact buttons and 88dp scroll area sized to fit landscape screens.
+- **Upgrades tab:**
+  - Single-line selected-car header and one 4-button action row (`MAX ALL`, `ZERO ALL`,
+    `ALL CARS MAX`, `ALL CARS ZERO`).
+  - Each upgrade is a styled card with name left, cyan `LVL n/5` badge, and compact `MAX` / `0` buttons.
+  - Compact `BACK` / `CLOSE` buttons are left/right aligned in the footer instead of full-width bars.
+- Main panel/behavior unchanged from v5; all native hooks, tags, and resource actions preserved.
+
+### v6 artifacts
+
+- `work/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `09b9074b2960ddd7cc8b473666d21ea5c21944c70bd6e8edc9c969192bde4b60`
+- Previous v5 UI APK kept at `work/CSR-Racing-v5.1.5-ModMenu-v5.apk`
+- v4 backup kept at `work/CSR-Racing-v5.1.5-ModMenu-v4-oldui.apk`
+
+## v7 Game GUI elements
+
+The overlay now looks like part of CSR Racing by loading real textures extracted from
+the supplied base APK's Unity `assets/bin/Data` at build time. Nothing extracted is
+committed to the repo: `scripts/extract_gui_assets.py` reads the Texture2D objects
+using UnityPy, crops/processes them, and `build_modmenu.sh` repacks them into
+`assets/modmenu/*.png`. At runtime `ModMenu.smali` opens those assets via
+`AssetManager` → `BitmapFactory` → `BitmapDrawable`.
+
+Game GUI elements used:
+
+- **Panels:** dark steel 3-colour gradient with the game's silver border
+  (`makePanelBg`), plus the game's carbon-fibre `top-bar-2` texture tiled into a
+  `header_bar` strip at the top of both panels.
+- **Branding:** the CSR logo cropped from the game's `LogoAtlas` (`logo_csr`) in the
+  header; titles use the game-like condensed bold typeface (`sans-serif-condensed`)
+  and game palette (white/silver/gold on dark metal).
+- **Floating launcher:** the in-game yellow/orange bevel button
+  (`GUIFast_BigButtons`, with the `+` glyph cleaned off to leave the button plate)
+  as `mod_button` background with black condensed `MOD` text.
+- **Buttons / tabs:** primary actions and active tabs use the game's orange
+  `Bar_Energy` texture; secondary buttons and inactive tabs use the game's metallic
+  `Bar_Frame` texture; footer/row buttons get game gold/steel fallbacks.
+- **Toggles:** ON track uses `Bar_Energy`; OFF track uses `Bar_Frame`, with silver
+  circular thumbs instead of default Android checkboxes.
+- **Close button:** red X badge cropped from `GUIFast_SmallStuff_Tint` (`close_x`).
+- **Main feature icons:** actual game textures for each toggle row — `fuelcost_blue`,
+  nitrous bottle from `all-upgrades-icon`, speedometer from `PlayerProfileAtlas`
+  (Auto Perfect Shift), and recoloured `Pin_battle` silhouette (Fix Daily Battle);
+  the Instant Progress button uses the game's `go_race_button` checkered arrow
+  (`icon_win`).
+- **Resource Manager:** CARS/UPGRADES tabs get the game's car badge
+  (`PlayerProfileAtlas`) and wrench icon; car rows show the car badge and game
+  gold/steel owned-state cards; upgrade rows show the game's seven upgrade icons
+  cropped from `all-upgrades-icon` (Engine, Turbo, Intake, Nitrous, Body, Tires,
+  Transmission) with a game-styled gold `LVL n/5` badge and gold/steel buttons.
+- Status lines use the metallic `Bar_Frame` texture / silver text.
+- All existing flags, config persistence, drag behaviour, JNI hooks, resource
+  actions, tags, and click routing are unchanged.
+
+### v7 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (built from base APK)
+- `work/CSR-Racing-v5.1.5-ModMenu-v7.apk` (also copied to
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `f5e480d72b619b884014950dc777ebb246014181e79a71aca14faed454cff398`
+- Signed with the same `work/dailybattle.keystore` key as v3–v6
+  (`CN=DailyBattlePatch`, cert SHA-256
+  `1b76b86238646f223fcfab1c5be9d7988f59b477e99bb4895c6aad2c668392bd`)
+  so it updates an existing modded installation; the repo default debug keystore
+  will not match prior releases.
+- Repack differences: `classes.dex` replaced, `lib/arm64-v8a/libmodmenu.so` added,
+  20 PNGs added under `assets/modmenu/`, signature entries updated. `resources.arsc`
+  stays `ZIP_STORED` and byte-identical; all other game entries unchanged.
+
+## v8 Instant Progress
 
 The old **Instant Win Race** toggle (flag id `5`) has been replaced by an
 **INSTANT PROGRESS** action button in the main panel. It does not toggle a flag and
@@ -62,7 +212,21 @@ flags 1/2/5 are ignored (`VALID_MASK = 0x59`). `modmenu/ModMenu.smali` exposes
 `nativeInstantProgress()I` and calls it from the new full-width gold
 `INSTANT PROGRESS` button (using the game's checkered-arrow `icon_win` asset).
 
-### v9 fixes (World Tour / late hook initialization)
+### v8 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (built from base APK)
+- `work/CSR-Racing-v5.1.5-ModMenu-v8.apk` (also copied to
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `6e146bfc2fc62b9d06b00013ce48ab6e71b56216cf6f40d76188b1e8115f5c3c`
+- Signed with the same `work/dailybattle.keystore` key as v3–v7
+  (`CN=DailyBattlePatch`, cert SHA-256
+  `1b76b86238646f223fcfab1c5be9d7988f59b477e99bb4895c6aad2c668392bd`)
+  so it updates an existing modded installation.
+- Repack differences: `classes.dex` replaced, `lib/arm64-v8a/libmodmenu.so` added,
+  20 PNGs added under `assets/modmenu/`, signature entries updated. `resources.arsc`
+  stays `ZIP_STORED` and byte-identical; all other game entries unchanged.
+
+## v9 fixes (World Tour / late hook initialization)
 
 The first v8 build could fail on the World Tour Europe team map because
 `nativeInit()` runs in `Activity.onCreate` before `libil2cpp.so` is loaded, so the
@@ -83,7 +247,15 @@ had already activated and selected an event. v9:
 - adds diagnostic `CSRModMenu` logs for every Instant Progress stage and early
   return.
 
-### v10 fixes (first-use metadata cell initialization + cutscene timing)
+### v9 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v9.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `5acb94794949d46e1c257e537cd8e9474607672cccc7a5ec63e1ed9252f758a4`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
+## v10 fixes (first-use metadata cell initialization + cutscene timing)
 
 Logs from v9 (`noprogress2.log`, `noprogress3.log`) showed:
 
@@ -102,7 +274,15 @@ Logs from v9 (`noprogress2.log`, `noprogress3.log`) showed:
   generic unavailable message.
 - added stage/pointer logging for the metadata usage cells and allocation checks.
 
-### v11 fixes (proper XP award, daily streak logging, popup screen guard)
+### v10 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v10.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `be5238ac483d430b4a3d5778e2b1ea31ea53a82a1a8b04ef280f4d1e45c4dc3e`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
+## v11 fixes (proper XP award, daily streak logging, popup screen guard)
 
 While reviewing the v10 logs and matching the game's normal reward flow, three
 more issues were fixed:
@@ -122,144 +302,476 @@ more issues were fixed:
   not opened over a crew/narrative cutscene screen.
 - added final-screen and XP database log lines for diagnostics.
 
-### v31 fixes (clean up switch knob and remove side symbols)
-
-`modalmost.jpg` showed two defects in the v30 switch art: the knob's inner
-rings/highlight read like a smaller reflected button inside the knob, and the
-`O` / `|` state markers on the uncovered side looked imprinted.
-
-- Removed both side markers (`O` ring and `|` bar) from `toggle_on.png` and
-  `toggle_off.png`.
-- Removed the inner knob rings and hard highlight ellipse; the knob is now
-  shaded smoothly per-pixel as a dome with a broad top-left soft highlight
-  and subtle bottom rim darkening, so no inner-circle/button shape remains.
-- Polished the palette: OFF is a deeper cool gunmetal capsule with a
-  vertically beveled steel rim and a cooler brushed-steel dome; ON is a
-  richer azure/cyan capsule with a bright cyan rim, outer halo and a
-  blue-glass dome knob.
-- Track geometry and size (46x26dp) are unchanged.
-
-### v31 artifacts
+### v11 artifacts
 
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v31.apk` and
+  `work/CSR-Racing-v5.1.5-ModMenu-v11.apk` and
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `6f609b7b2d7aaaca56856fe5a88c2eb0b06c3a8d51b767b5caafd540fb317d30`
+- SHA-256: `5e53eaefba917c4234cc6e8830fa85de3840e50b42bf4f43d87c1c0699d11ee4`
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
-### v32 fix (Unlimited Super Nitrous no longer sticks after toggle off)
+## v12 fixes (instant map pin refresh for restriction/ladder races)
 
-`nitrousfail.jpg` showed `Unlimited Super Nitrous` toggled OFF (`flags=0x10`)
-while the High Stakes screen still displayed `YOU HAVE BOOST NITROUS!`, even
-after restarting the game. Root cause: `hook_get_account` wrote `999` directly
-into `Account+0x64` (SuperNitrous), which is part of the persisted `Account`
-object saved by `UserManager`. Turning the flag off restored the code patches
-(`HaveBoostNitrous` / `RaceCar.Initialise`) but never restored the overwritten
-account count, so `HaveBoostNitrous`'s normal `BoostNitrousUsed < SuperNitrous`
-check (`0 < 999`) kept reporting boost nitrous forever and the value survived
-restarts.
+Instant Progress only called `CareerModeMapScreen.AutoSelectGroupOrEvent`
+(`0x731ff0`) on non-World-Tour events. That advances the selected event pane but
+does not rebuild the map pins:
 
-- `hook_get_account` now routes through `nitro_touch_account()`, which tracks
-  the `Account*` it modified and remembers its pre-mod `SuperNitrous` value
-  before writing `999` (only while flag 3 is on).
-- When flag 3 is turned off, `apply_flag_patches()` calls
-  `nitro_sync_flag_state(0)` to restore that account's original `SuperNitrous`
-  value immediately (mutex-protected against the Unity thread).
-- A `999` value encountered while the flag is off (or as the starting value of
-  an account that was contaminated by an older build) is treated as mod
-  residue and scrubbed back to `0`, repairing existing saves as soon as
-  `get_currentAccount` is next called.
-- `BoostNitrousUsed` hook and the two dynamic code patches are unchanged.
+- career restriction and ladder pins are created by
+  `ProgressionMapPinsDatabase.Populate` (`0x640fb8`) from
+  `RaceEventQuery.GetRestrictionEvent` / `GetLadderEvent`, so the existing pin
+  still points at the completed event because the game normally rebuilds them in
+  `CareerModeMapScreen.OnActivate` / `OnPanelSelected`. v12 clears
+  `CareerModeMapEventSelect.RemoveAll` (`0x68faf8`) and re-runs
+  `CareerModeMapScreen.SingleplayerPanelSetup` (`0x7318dc`), which repopulates the
+  pins and auto-selects the new current event (matching re-entering the map);
+- the refresh branch now checks the active `CareerModeMapScreen` pane
+  (`get_mapPaneSelected` `0x72e0b0`) instead of only `IsWorldTourRace` /
+  scheduled pins, so any event on the TierX/World Tour map (pane `5`, including
+  restriction/ladder pins) uses `TierXManager.RefreshThemeMap` (`0x66a9f8`),
+  which already clears and repopulates all TierX pins; career panes `0..4` use
+  the `RemoveAll` + `SingleplayerPanelSetup` refresh;
+- added refresh log line with pane/EventSelect pointers.
 
-### v32 artifacts
+### v12 artifacts
 
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v32.apk` and
+  `work/CSR-Racing-v5.1.5-ModMenu-v12.apk` and
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `1a3ee3c4e240ff161fa883f105422ad7ca24f75bb5912845e51233a18bc8ad2a`
+- SHA-256: `ce82c92894d016abae346566db537f656307943c3afaede54e4c2b564d0d1fe6`
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
-### v33 fixes (floating MOD button uses the black game button skin)
+## v13 fixes (unlimited-fuel startup hang)
 
-`modyellow.jpg` showed the draggable floating `MOD` button still using the
-in-game yellow/orange bevel plate (`mod_button`, cleaned from
-`GUIFast_BigButtons`) with dark text and a gold gradient fallback.
+With Unlimited Fuel already persisted on, startup hung on the CSR logo after the
+publisher logos. `fuelhang.log` showed repeated managed exceptions:
 
-- `createFloatingButton()` now styles the button with `makeSteelBg()` — the
-  same black game 9-patch button skin (`btn_black_normal` /
-  `btn_black_pressed` via `makeBlackButtonBg()`) already used by the main
-  panel, Resource Manager, and config-screen buttons — and sets the `MOD`
-  label to the matching light game text color (`-854536`).
-- Removed the now-unused `makeGoldGradient()` helper and the `mod_button`
-  asset extraction (the extracted GUI asset set is now 25 PNGs).
-- Button size, padding, condensed typeface, letter spacing, elevation,
-  drag/touch handling, and panel positioning are unchanged.
+- `NullReferenceException at IAPDatabase.UpgradedGasTankSize`
+- called from `FuelNavBarUI.Awake` and `MetricsCalculate.CurrentFuel` during
+  `CSRInitialisation` / `CSRSystemOrderAsync`
 
-### v33 artifacts
+The `PlayerProfile.GetFuel` hook returned `FuelManager.CurrentMaxFuel` (`0x8286fc`)
+whenever the fuel flag was on. `CurrentMaxFuel` dereferences
+`IAPDatabase.Configuration` / `CurrenciesConfiguration` without null guards, but
+`GetFuel` is called early in startup before those configs are loaded. The
+exception aborted the initialization coroutine, leaving the logo screen.
+
+v13 replaces that call with a null-safe equivalent:
+
+- if the profile has the upgraded fuel tank (`profileData+0x548`), read
+  `GameDatabase.IAPs` (`+0x88`) -> `IAPDatabase.Configuration` (`+0x28`) ->
+  upgraded tank size (`+0x4c`) only when each pointer is non-null;
+- otherwise read `GameDatabase.Currencies` (`+0x40`) ->
+  `CurrenciesConfiguration` (`+0x28`) -> fuel config (`+0x18`) -> max fuel
+  (`+0x1c`), again guarded;
+- if the config is not loaded yet, return the vanilla `GetFuel` result so startup
+  continues normally; once config is available, GetFuel reports a full tank;
+- `SpendFuel` hook now also only short-circuits when the profile data pointer is
+  valid, otherwise it falls back to vanilla.
+
+### v13 artifacts
 
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v33.apk` and
+  `work/CSR-Racing-v5.1.5-ModMenu-v13.apk` and
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `afed4908d90f6b327016448686594710430bff2d1de2a4b4b71ced4adbdd1562`
+- SHA-256: `4c79f1888ed6c1e6ddd3282d75a2196a102c445a719e288d91e1481d94cff401`
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
-### v30 fixes (replace button-pill toggle switches with dedicated switch art)
+## v14 fixes (faster narrative dialogue/cutscene transitions)
 
-`modswitches.jpg` showed the main-panel ON/OFF state as a flat white/grey
-circle sitting on top of the black/blue button skins. v30 replaces the
-LayerDrawable toggle background with dedicated 46x26dp switch artwork
-(184x104px RGBA, generated in `scripts/extract_gui_assets.py` at build time
-as `toggle_on.png` / `toggle_off.png`):
+Instant Progress on a narrative/dialogue event froze for several seconds before
+the scene appeared. `noprogress3.log` showed `PostRaceSetupForNarrativeScene`
+blocking the Unity main thread while `CSRNotificationServiceClient` (`l.smali`)
+synchronously removed and added local notifications. Each Java IPC call waited
+up to 500 ms (`0x1f4`) for `CSRNotificationService` in
+`FutureTask.get(500 ms)`; when the service was cold, repeated calls timed out
+one after another (five 500 ms stalls = 2.5 s in the log, more on other
+devices), freezing the whole game before the cutscene screen appeared.
 
-- **Track:** recessed capsule with vertical bevel gradient and double rim;
-  OFF is gunmetal/dark steel, ON is a cyan-lit capsule with outer cyan rim
-  glow and top highlight gloss.
-- **Knob:** 19.2dp circular knob instead of a flat circle: OFF is a domed
-  brushed-steel knob with specular highlight/inner rings; ON is a glossy
-  white-to-cyan glass knob with cyan halo and dark teal outline.
-- **State markers:** subtle `O` ring on the uncovered OFF side and a short
-  `|` bar on the uncovered ON side, so the switch also reads clearly in
-  grayscale.
-- `ModMenu.makeToggleDrawable()` now loads `toggle_on` / `toggle_off` via
-  `makeAssetDrawable()` into the checked-state `StateListDrawable`; the old
-  layered implementation is retained only as `makeToggleDrawableLegacy()`
-  fallback if an asset fails to load. Behaviour, layout size (46x26dp) and
-  click handling are unchanged.
+v14 patches the three wait constants in `l.smali` (methods `b`, `c`, and `f`)
+from 500 ms to 50 ms (`0x32`):
 
-### v30 artifacts
+- the service `Intent` is still started/delivered asynchronously;
+- a timeout already returned 0 / `""`, so this only bounds the worst-case
+  main-thread stall and preserves the response when the service answers quickly;
+- expected dialogue transition stall drops from 2.5-5 s to roughly 0.25-0.5 s
+  (or less once the notification service is warm).
+
+### v14 artifacts
 
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v30.apk` and
+  `work/CSR-Racing-v5.1.5-ModMenu-v14.apk` and
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `4020ba28fa67d22963fb35c746fcb69f189e17f74f4212f13dbee184a328f4d8`
+- SHA-256: `9db9be94a58489ee2a26df4ca973d24b30561dcc9055ba7fc50a0ab1993b2649`
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
-### v29 fixes (restore list viewport and compact the tabs)
+## v15 fixes (menu pinned directly below the MOD button)
 
-`modsquished1.jpg` / `modsquished2.jpg` showed the v28 list card collapsed to
-a thin empty strip and the tabs stretched across the full panel width.
+The floating **MOD** button was draggable, but the main panel and Resource
+Manager panel remained at a fixed top-left position. `ModMenu.smali` now:
 
-- **List height bug:** `computeResourceListHeightPx()` ended with
-  `if-ltz v1, :ok`, which means "if v1 < 0 jump"; the intended guard was
-  `if-gez` ("if >= 0 jump"). Every positive height fell through to
-  `const/4 v1, 0x0`, collapsing the ScrollView to 0px. Changed to
-  `if-gez v1, :ok`; at 1080p the helper now returns 341px (124dp) for 4 full
-  rows of cars/upgrades with no clipped row.
-- **Tabs:** replaced the full-width weight-1 tabs with compact fixed-width
-  **112dp x 31dp** tabs (6dp gap), keeping the blue active / black inactive
-  skins and 20dp icons. They no longer span the panel width.
-- Everything else from v28 is unchanged (controls row, 28dp list rows,
-  adaptive whole-row viewport, 92x31dp footer buttons).
+- adds `positionPanelsBelowButton()` / `positionPanelView(View,int,int)`;
+- anchors both panels' left edge to the floating button's current X and places
+  their top just below the button's measured bottom (`buttonY + buttonHeight +
+  4dp`);
+- clamps the panel to the display bounds using its real/resource-panel width
+  and measured height so it stays usable near screen edges;
+- repositions the panels on every drag move and whenever the main or Resource
+  Manager panel is shown, so the menu follows the MOD button wherever it is
+  moved.
 
-### v29 artifacts
+### v15 artifacts
 
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v29.apk` and
+  `work/CSR-Racing-v5.1.5-ModMenu-v15.apk` and
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `bc8cb423158eb5f113bb85765fd404d3aab7b394819ba9d254ffe78c7b11c13e`
+- SHA-256: `9a61939d4e889139c39dda5fcbd36c36565dbfaeb0ef1804cb1f23dedf9751de`
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
-### v28 fixes (sleek, compact Resource Manager layout)
+## v16 fixes (panel follows MOD button reliably)
+
+v15 moved the button but the panel stayed at its original top-left position.
+The drag path updates the button with `setX`/`setY` before calling the panel
+position helper; `onTouch` catches `Throwable` and logs `touch handling failed`,
+so an exception in the helper leaves the button moved while the panel remains
+fixed. v15 used a `MarginLayoutParams` cast, `setLayoutParams`, `Math.round`, and
+an explicit measure pass inside that helper.
+
+v16 removes that fragile path:
+
+- the main and Resource Manager panels are created with zero layout margins, so
+  their layout origin is stable at `(0,0)`;
+- panels are positioned directly with `View.setX`/`View.setY` using the button's
+  absolute X and its bottom + `4dp`;
+- width uses `getWidth()` then the layout-param width (no cast), with height
+  measured only for a visible panel that has not been laid out yet;
+- `float-to-int` replaces `Math.round` and both panels are still clamped to the
+  display bounds.
+
+### v16 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v16.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `5257cf309f2d0850bc846481a0396dc7e896d2c99bffa11c0a7a35a8804e08a0`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
+## v17 fixes (correct smali branch polarity in panel positioning)
+
+v16 removed the panel's layout margins, so with no successful repositioning the
+menu sat at `(0,0)`. The positioning helper's smali guards were inverted:
+
+- `if-nez v0, :ret` branches when the reference is non-null, so
+  `positionPanelsBelowButton` returned immediately because `floatingButton`
+  was always present;
+- the same polarity issue affected the panel/view/activity null checks, the
+  width/height fallback checks (`if-lez` where `if-gtz` was intended), and the
+  visible-height check.
+
+v17 corrects every branch (`if-eqz` for null early-return, `if-gtz`/`if-lez`
+for positive/zero comparisons), so the helper actually runs, follows the
+button during drag, and positions either panel just below it.
+
+### v17 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v17.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `d3724f35445ad4dea60d88ccdec97efcb328811894fa01238f091cb44925ac4c`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
+## v18 fixes (relay event Instant Progress no longer opens broken relay results screen)
+
+`relayfail.log` showed Instant Progress on the 9th Shakedown relay event
+completing the event and playing the narrative cutscene, then failing ~5 s
+later when the map reactivated:
+
+```
+ArgumentOutOfRangeException: Parameter name: index
+  at List`1[T].get_Item
+  at RelayResultsScreen.InitRaceCompletedAnim ()
+  at RelayResultsScreen.SwitchState
+```
+
+Cause: `PlayerProfile.RaceCompleted` `0x6168ec` adds a single partial relay
+leg to `RelayManager` via `SetRaceResult` `0x87554c` whenever the event has the
+relay flag (`event+0x5d`). Instant Progress skips the relay sequence and never
+runs `SetupGrindRelay`, so for the relay/grind event `RelayManager.GetRaceCount`
+`0x875c24` returns 0 from unset grind state while `GetRacesDone` `0x875ba4`
+returns 1. Map activation calls `RelayManager.GoToNextRelayRaceIfRequired`
+`0x87633c`, which opened `RelayResultsScreen`; `SetupResultPrefabs` built zero
+rows for count 0, then `InitRaceCompletedAnim` indexed row `racesDone - 1` and
+threw, leaving the relay screen unresponsive.
+
+v18 calls `RelayManager.ResetRelayData` `0x876284` before and after
+`PlayerProfile.RaceCompleted` for relay events, clearing the partial result
+list and seen-results flag. `GoToNextRelayRaceIfRequired` then sees
+`GetRacesDone() == 0` and does not open the results screen, so Instant Progress
+returns straight to the map with the event pin already marked raced.
+
+### v18 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v18.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `8ab00ffd813b4ff9d7b6b085a7df308d5b6717a4f7106bd820a21779a118b84c`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
+## v19 fixes (menu cleanup + per-app language override)
+
+Main panel changes:
+
+- removed the **ALL ON** and **ALL OFF** footer buttons and their `setAll`
+  handler; the bottom footer now contains only the **RESOURCES** button;
+- added a **SET LANGUAGE** action below **INSTANT PROGRESS**. It opens a
+  single-choice dialog with `System default`, `English`, `German`, `Spanish`,
+  `French`, `Italian`, `Japanese`, `Korean`, `Portuguese (Brazil)`, `Russian`,
+  and `Chinese` (`ModMenu$LangListener.smali` handles selection and dismissal).
+
+Language implementation:
+
+- selected locale is persisted in `modmenu.cfg` as `language=<locale>` (empty
+  means system default); `saveConfig()` preserves it alongside the flag mask,
+  and `ModMenu.getLanguageOverride(Context)` lazily reads it before/without the
+  mod UI being created;
+- `scripts/apply_smali_patch.py` now patches
+  `CSRPlayerActivity.getLanguages(I)` (the Java system-locale query used by
+  `AndroidPlatform.GetCurrentLocale` → `LocalisationManager.GetSystemLanguage`)
+  to return the saved override instead of `Locale.getDefault().toString()`, and
+  copies `ModMenu$LangListener.smali` into the APK;
+- supported locale values mirror Android `Locale.toString()` forms:
+  `en_US`, `de_DE`, `es_ES`, `fr_FR`, `it_IT`, `ja_JP`, `ko_KR`, `pt_BR`,
+  `ru_RU`, `zh_CN`. The game maps these to its localisation asset codes
+  `EN/DE/ES/FR/IT/JA/KO/PT-BR/RU/ZH`;
+- selecting a language shows a confirmation toast and takes effect after
+  restarting the app (Unity loads localisation at startup), without changing
+  the phone's system language.
+
+### v19 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v19.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `2fb5de8b2ca5375692d2efc9e95e2d9abc4ebba3242d86f34a3443c633c40f25`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
+## v20 fixes (normal-size SET LANGUAGE button)
+
+The default `makeButton` steel background uses the game's `bar_frame.png`
+asset; its intrinsic height forced the full-width **SET LANGUAGE** button to
+render as a tall heavy-framed bar (seen in `menulang.jpg`). v20 applies
+`stylePrimaryButton` to **SET LANGUAGE**, matching **RESOURCES** and
+**INSTANT PROGRESS** with the compact gold action-button geometry.
+
+### v20 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v20.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `4bcd62dc4907865cc8230f8bfb0d05e867e214bfbac971899aa53eb7f153ff1b`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
+## v21 fixes (black and blue game-style buttons)
+
+Restyled the mod menu controls after the game's black and blue buttons
+(`buttonsref.jpg`, `buttonsref2.jpg`, `buttonsref3.jpg`) using pure
+`GradientDrawable`/`StateListDrawable` backgrounds instead of the gold
+`energy_bar.png` and steel `bar_frame.png` menu-button assets:
+
+- **Default/black buttons** (`makeButton`, `makeTabButton`, `makeSmallButton`,
+  inactive resource tabs, BACK/CLOSE, etc.): rounded glossy black button with a
+  silver upper gradient fading to pure black at the middle and a dark lower
+  bevel; pressed state is flat black with a grey outline;
+- **Primary/blue buttons** (`stylePrimaryButton` — INSTANT PROGRESS,
+  SET LANGUAGE, RESOURCES, GIVE ALL, MAX ALL, ALL CARS MAX, upgrade MAX — and
+  the active resource tab): rounded glossy cyan-blue button with a bright cyan
+  border and soft outer glow; pressed state is flat medium blue with a darker
+  blue outline; dark navy label text;
+- **Panels, row cards and content panes** switched from blue-grey steel to
+  near-black gradients with a silver-blue border;
+- **Toggle switches** now use the black button track with a grey knob when off
+  and the blue button track with a white knob when on;
+- **Resource accents**: CARS/UPGRADES headers changed from gold to cyan; OWNED
+  and LVL pills use dark blue fills with blue borders and light-cyan text;
+- the floating yellow **MOD** button keeps its game plate as in the reference
+  screenshot.
+
+### v21 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v21.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `9f847f9d41166242443e3a5cb2f5bd80acca98e94122b8bd1fce141c0b84758a`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
+## v22 fixes (exact in-game black/blue button skins via 9-patch)
+
+Replaced the v21 procedural button gradients with the game's actual button
+artwork, reversed from the `GUIFast_SmallStuff_Tint` UI atlas used by the
+in-game Options screen and Confirm dialog (`buttonsref*.jpg`):
+
+- **Black glossy normal** (`btn_black_normal.png`, 36x66): rounded left cap
+  (82,266)-(98,332) + 4px stretchable center strip (433,140)-(437,206) +
+  mirrored right cap;
+- **Black pressed** (`btn_black_pressed.png`, 36x66): flat black/grey-outline
+  cap (82,137)-(98,203) + strip (428,140)-(432,206) + mirrored cap;
+- **Blue glossy normal** (`btn_blue_normal.png`, 48x80): cyan glowing cap
+  (109,260)-(131,340) + strip (423,134)-(427,214) + mirrored cap;
+- **Blue flat pressed** (`btn_blue_pressed.png`, 34x72): cap
+  (50,135)-(65,207) + strip (438,138)-(442,210) + mirrored cap.
+
+`scripts/extract_gui_assets.py` now extracts these four 9-patch skins at build
+time. `ModMenu.smali` builds the serialized 9-patch chunk
+(`makeNinePatchChunk`), loads the PNG as a `NinePatchDrawable`
+(`makeNinePatchDrawable`, bitmap density pinned to the display density so the
+game's native pixel scale is kept), and wires normal/pressed states through
+`StateListDrawable`. `makeButton`, tabs, primary buttons and main option rows
+now use these exact skins (main rows use the black glossy skin; toggles use the
+black/blue glossy tracks; active tabs/primary actions use blue; secondary
+actions use black). The v21 procedural gradients remain only as fallback if an
+asset cannot be loaded.
+
+### v22 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v22.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `07ffc122b756757c1fe65d3e611927fb4daf3afb6b148de39b7716ffabfa1c30`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
+## v23 fixes (startup VerifyError in NinePatch button loader)
+
+v22 crashed in `CSRPlayerActivity.onCreate` while verifying `ModMenu` because
+`makeNinePatchDrawable` passed its `byte[]` chunk register as the
+`NinePatchDrawable` constructor's `Rect` argument (`VerifyError: register v4
+has type Reference: byte[] but expected Reference: android.graphics.Rect`).
+v23 fixes the constructor register mapping. It also replaces the hand-built
+9-patch chunk with the exact serialized chunks aapt2 emits for the four
+extracted button PNGs (embedded as byte arrays in `ModMenu.getButtonChunk`),
+matching the game's compiled-resource 9-patch data byte-for-byte.
+
+### v23 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v23.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `b07f8db787bcf016b2be03b6bc87edbcf98e0ed5a0478a41b23c3ae2ec6f85f4`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
+## v24 fixes (startup VerifyError in getButtonChunk)
+
+v23 still crashed in `CSRPlayerActivity.onCreate` with:
+
+    java.lang.VerifyError: ... getButtonChunk(int) failed to verify:
+    register v1 has type Reference: ModMenu but expected Integer
+
+`getButtonChunk(int)` had been declared as an instance method, so its
+`packed-switch p0` was switching on `this` instead of the chunk index.
+v24 makes the method `private static` and updates its four factory call
+sites to `invoke-static` with the index register.
+
+### v24 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v24.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `8fcca6fcdc9939e84bbc321c315dbb4161618abd21a39fc6a4285a2176155b0b`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
+## v25 fixes (buttons rendered as plain stretched bitmaps — chunk byte order)
+
+v24 started correctly but every 9-patch button rendered as a distorted
+lens/capsule (see `modhorrible.jpg`): the whole bitmap was stretched uniformly
+instead of preserving the fixed caps. Root cause: the embedded
+`Res_png_9patch` chunks were copied straight from the aapt2 `.flat` `npTc`
+chunk, which is in **PNG/file byte order** (big-endian padding, xDivs/yDivs
+and colors, as produced by `Res_png_9patch::deviceToFile()`).
+`NinePatchDrawable(Resources, Bitmap, byte[], Rect, String)` calls
+`validateNinePatchChunk()` → `Res_png_9patch::deserialize()`, which only sets
+`wasDeserialized` and recomputes the offsets; it does **not** call
+`fileToDevice()` (that conversion is normally done by `BitmapFactory` when
+loading a `.9.png` resource). As a result the runtime saw byte-swapped divs
+(e.g. `16` as `0x10000000`), ignored all internal patch boundaries, and
+stretched the entire 36x66 / 48x80 tile to the view bounds — producing the
+capsule/lens shapes.
+
+v25 swaps padding, xDivs, yDivs and colors to little-endian device order in
+`ModMenu.getButtonChunk(int)` (offsets remain LE as serialized). Verified
+decoded chunks: black normal/pressed xDivs `[16,20]`, yDivs `[8,58]` on a
+36x66 tile; blue normal xDivs `[22,26]`, yDivs `[10,70]` on 48x80; blue
+pressed xDivs `[15,19]`, yDivs `[9,63]` on 34x72; padding `(12,12,8,8)`.
+A software 9-patch preview at the mod-menu and reference-button sizes now
+matches the crisp small-radius black glossy / pressed black / cyan glowing /
+flat blue buttons in `buttonsref*.jpg`.
+
+### v25 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v25.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `42e1affc1956d34ee79a1bf934db0cfdd14b50709010796a73610e6965f84491`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
+## v26 fixes (match config-menu button sizes; no more fat/skinny actions)
+
+`modfinally.jpg` showed v25's 9-patch skins rendering correctly, but the
+action buttons did not match the in-game config/Options buttons in
+`buttonsref.jpg`:
+
+- `INSTANT PROGRESS` / `SET LANGUAGE` were ~48dp tall (Android Button default
+  minimum) — visibly much fatter than the config buttons;
+- `RESOURCES` was squished to ~20dp because the main panel content overflowed
+  the screen height and the footer row got compressed.
+
+Measured from `buttonsref.jpg` (2340x1080, density ~2.8): config buttons are
+440x86px (~31dp tall, glyph height ~29px), vertical pitch 108px (8dp gap).
+v26 aligns the main panel to that size:
+
+- Main toggle rows: fixed **31dp** height (was ~38dp from 6dp vertical padding +
+  26dp icon/toggle); vertical padding 6dp -> 2dp, bottom row gap 3dp -> 8dp
+  (matches the config menu's 22px pitch gap). Row text (14sp) and icons stay at
+  their config-matching visual sizes.
+- Action buttons (`makeButton`): text size 11.5sp -> 14sp (matches config
+  label glyph height ~29px), vertical padding 6dp -> 2dp, minimum height
+  34dp -> 31dp.
+- `setActionButtonHeight` pins the `INSTANT PROGRESS`, `SET LANGUAGE` and
+  `RESOURCES` buttons' layout params to **31dp** height, so all three are
+  identical and `RESOURCES` can no longer shrink. With the new heights the
+  panel content (~339dp / ~950px) fits comfortably in the 1080px screen.
+- Resource-panel small buttons/tabs keep their previous compact sizes.
+
+### v26 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v26.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `be3e4a00c8ae01b8e2ad1811e0afe623f250c6e047f65db0d27096241a4e1d21`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
+## v27 fixes (pressed blue button looked slightly larger than normal)
+
+`modbetter.jpg` showed the pressed state of the action buttons (e.g.
+`INSTANT PROGRESS`) appearing a few pixels taller/wider than the glowing
+normal state. The blue normal tile is 48x80 with the solid body occupying
+(9,9)-(38,68) (30x60) surrounded by ~9px of glow; the raw pressed slice was
+34x72 with its solid body (2,5)-(31,64) (30x60) almost edge-to-edge. Stretched
+into the same view bounds, the pressed solid body became W-4 x H-12 while the
+normal body was W-18 x H-19 (~14px wider, ~7px taller).
+
+v27 pads the extracted `btn_blue_pressed` tile onto a transparent 48x80 canvas
+at offset (7,4), so both states share the same 30x60 solid body at
+(9,9)-(38,68). Its 9-patch chunk is updated to match the new canvas:
+xDivs `[22,26]` (same as normal) and yDivs `[13,67]`. Pressed and normal blue
+buttons now render at the same visual size.
+
+### v27 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v27.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `3f1d6d41650119c20d11ed788f441196e5d7faf0a2fb98296841aa04b76bbd3c`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
+## v28 fixes (sleek, compact Resource Manager layout)
 
 `modres1.jpg` / `modres2.jpg` showed the Resource Manager using Android's
 default ~48dp button height even after `setMinimumHeight(...)` (the 9-patch
@@ -308,645 +820,142 @@ restructures sizes and placement:
 - SHA-256: `fca529d922ffca974b8b5d73958090c2b3590ae6db66b75ff02674a480760c01`
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
-### v27 fixes (pressed blue button looked slightly larger than normal)
+## v29 fixes (restore list viewport and compact the tabs)
 
-`modbetter.jpg` showed the pressed state of the action buttons (e.g.
-`INSTANT PROGRESS`) appearing a few pixels taller/wider than the glowing
-normal state. The blue normal tile is 48x80 with the solid body occupying
-(9,9)-(38,68) (30x60) surrounded by ~9px of glow; the raw pressed slice was
-34x72 with its solid body (2,5)-(31,64) (30x60) almost edge-to-edge. Stretched
-into the same view bounds, the pressed solid body became W-4 x H-12 while the
-normal body was W-18 x H-19 (~14px wider, ~7px taller).
+`modsquished1.jpg` / `modsquished2.jpg` showed the v28 list card collapsed to
+a thin empty strip and the tabs stretched across the full panel width.
 
-v27 pads the extracted `btn_blue_pressed` tile onto a transparent 48x80 canvas
-at offset (7,4), so both states share the same 30x60 solid body at
-(9,9)-(38,68). Its 9-patch chunk is updated to match the new canvas:
-xDivs `[22,26]` (same as normal) and yDivs `[13,67]`. Pressed and normal blue
-buttons now render at the same visual size.
+- **List height bug:** `computeResourceListHeightPx()` ended with
+  `if-ltz v1, :ok`, which means "if v1 < 0 jump"; the intended guard was
+  `if-gez` ("if >= 0 jump"). Every positive height fell through to
+  `const/4 v1, 0x0`, collapsing the ScrollView to 0px. Changed to
+  `if-gez v1, :ok`; at 1080p the helper now returns 341px (124dp) for 4 full
+  rows of cars/upgrades with no clipped row.
+- **Tabs:** replaced the full-width weight-1 tabs with compact fixed-width
+  **112dp x 31dp** tabs (6dp gap), keeping the blue active / black inactive
+  skins and 20dp icons. They no longer span the panel width.
+- Everything else from v28 is unchanged (controls row, 28dp list rows,
+  adaptive whole-row viewport, 92x31dp footer buttons).
 
-### v27 artifacts
-
-- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v27.apk` and
-  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `3f1d6d41650119c20d11ed788f441196e5d7faf0a2fb98296841aa04b76bbd3c`
-- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
-
-### v26 fixes (match config-menu button sizes; no more fat/skinny actions)
-
-`modfinally.jpg` showed v25's 9-patch skins rendering correctly, but the
-action buttons did not match the in-game config/Options buttons in
-`buttonsref.jpg`:
-
-- `INSTANT PROGRESS` / `SET LANGUAGE` were ~48dp tall (Android Button default
-  minimum) — visibly much fatter than the config buttons;
-- `RESOURCES` was squished to ~20dp because the main panel content overflowed
-  the screen height and the footer row got compressed.
-
-Measured from `buttonsref.jpg` (2340x1080, density ~2.8): config buttons are
-440x86px (~31dp tall, glyph height ~29px), vertical pitch 108px (8dp gap).
-v26 aligns the main panel to that size:
-
-- Main toggle rows: fixed **31dp** height (was ~38dp from 6dp vertical padding +
-  26dp icon/toggle); vertical padding 6dp -> 2dp, bottom row gap 3dp -> 8dp
-  (matches the config menu's 22px pitch gap). Row text (14sp) and icons stay at
-  their config-matching visual sizes.
-- Action buttons (`makeButton`): text size 11.5sp -> 14sp (matches config
-  label glyph height ~29px), vertical padding 6dp -> 2dp, minimum height
-  34dp -> 31dp.
-- `setActionButtonHeight` pins the `INSTANT PROGRESS`, `SET LANGUAGE` and
-  `RESOURCES` buttons' layout params to **31dp** height, so all three are
-  identical and `RESOURCES` can no longer shrink. With the new heights the
-  panel content (~339dp / ~950px) fits comfortably in the 1080px screen.
-- Resource-panel small buttons/tabs keep their previous compact sizes.
-
-### v26 artifacts
+### v29 artifacts
 
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v26.apk` and
+  `work/CSR-Racing-v5.1.5-ModMenu-v29.apk` and
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `be3e4a00c8ae01b8e2ad1811e0afe623f250c6e047f65db0d27096241a4e1d21`
+- SHA-256: `bc8cb423158eb5f113bb85765fd404d3aab7b394819ba9d254ffe78c7b11c13e`
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
-### v25 fixes (buttons rendered as plain stretched bitmaps — chunk byte order)
+## v30 fixes (replace button-pill toggle switches with dedicated switch art)
 
-v24 started correctly but every 9-patch button rendered as a distorted
-lens/capsule (see `modhorrible.jpg`): the whole bitmap was stretched uniformly
-instead of preserving the fixed caps. Root cause: the embedded
-`Res_png_9patch` chunks were copied straight from the aapt2 `.flat` `npTc`
-chunk, which is in **PNG/file byte order** (big-endian padding, xDivs/yDivs
-and colors, as produced by `Res_png_9patch::deviceToFile()`).
-`NinePatchDrawable(Resources, Bitmap, byte[], Rect, String)` calls
-`validateNinePatchChunk()` → `Res_png_9patch::deserialize()`, which only sets
-`wasDeserialized` and recomputes the offsets; it does **not** call
-`fileToDevice()` (that conversion is normally done by `BitmapFactory` when
-loading a `.9.png` resource). As a result the runtime saw byte-swapped divs
-(e.g. `16` as `0x10000000`), ignored all internal patch boundaries, and
-stretched the entire 36x66 / 48x80 tile to the view bounds — producing the
-capsule/lens shapes.
+`modswitches.jpg` showed the main-panel ON/OFF state as a flat white/grey
+circle sitting on top of the black/blue button skins. v30 replaces the
+LayerDrawable toggle background with dedicated 46x26dp switch artwork
+(184x104px RGBA, generated in `scripts/extract_gui_assets.py` at build time
+as `toggle_on.png` / `toggle_off.png`):
 
-v25 swaps padding, xDivs, yDivs and colors to little-endian device order in
-`ModMenu.getButtonChunk(int)` (offsets remain LE as serialized). Verified
-decoded chunks: black normal/pressed xDivs `[16,20]`, yDivs `[8,58]` on a
-36x66 tile; blue normal xDivs `[22,26]`, yDivs `[10,70]` on 48x80; blue
-pressed xDivs `[15,19]`, yDivs `[9,63]` on 34x72; padding `(12,12,8,8)`.
-A software 9-patch preview at the mod-menu and reference-button sizes now
-matches the crisp small-radius black glossy / pressed black / cyan glowing /
-flat blue buttons in `buttonsref*.jpg`.
+- **Track:** recessed capsule with vertical bevel gradient and double rim;
+  OFF is gunmetal/dark steel, ON is a cyan-lit capsule with outer cyan rim
+  glow and top highlight gloss.
+- **Knob:** 19.2dp circular knob instead of a flat circle: OFF is a domed
+  brushed-steel knob with specular highlight/inner rings; ON is a glossy
+  white-to-cyan glass knob with cyan halo and dark teal outline.
+- **State markers:** subtle `O` ring on the uncovered OFF side and a short
+  `|` bar on the uncovered ON side, so the switch also reads clearly in
+  grayscale.
+- `ModMenu.makeToggleDrawable()` now loads `toggle_on` / `toggle_off` via
+  `makeAssetDrawable()` into the checked-state `StateListDrawable`; the old
+  layered implementation is retained only as `makeToggleDrawableLegacy()`
+  fallback if an asset fails to load. Behaviour, layout size (46x26dp) and
+  click handling are unchanged.
 
-### v25 artifacts
+### v30 artifacts
 
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v25.apk` and
+  `work/CSR-Racing-v5.1.5-ModMenu-v30.apk` and
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `42e1affc1956d34ee79a1bf934db0cfdd14b50709010796a73610e6965f84491`
+- SHA-256: `4020ba28fa67d22963fb35c746fcb69f189e17f74f4212f13dbee184a328f4d8`
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
-### v24 fixes (startup VerifyError in getButtonChunk)
+## v31 fixes (clean up switch knob and remove side symbols)
 
-v23 still crashed in `CSRPlayerActivity.onCreate` with:
+`modalmost.jpg` showed two defects in the v30 switch art: the knob's inner
+rings/highlight read like a smaller reflected button inside the knob, and the
+`O` / `|` state markers on the uncovered side looked imprinted.
 
-    java.lang.VerifyError: ... getButtonChunk(int) failed to verify:
-    register v1 has type Reference: ModMenu but expected Integer
+- Removed both side markers (`O` ring and `|` bar) from `toggle_on.png` and
+  `toggle_off.png`.
+- Removed the inner knob rings and hard highlight ellipse; the knob is now
+  shaded smoothly per-pixel as a dome with a broad top-left soft highlight
+  and subtle bottom rim darkening, so no inner-circle/button shape remains.
+- Polished the palette: OFF is a deeper cool gunmetal capsule with a
+  vertically beveled steel rim and a cooler brushed-steel dome; ON is a
+  richer azure/cyan capsule with a bright cyan rim, outer halo and a
+  blue-glass dome knob.
+- Track geometry and size (46x26dp) are unchanged.
 
-`getButtonChunk(int)` had been declared as an instance method, so its
-`packed-switch p0` was switching on `this` instead of the chunk index.
-v24 makes the method `private static` and updates its four factory call
-sites to `invoke-static` with the index register.
-
-### v24 artifacts
+### v31 artifacts
 
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v24.apk` and
+  `work/CSR-Racing-v5.1.5-ModMenu-v31.apk` and
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `8fcca6fcdc9939e84bbc321c315dbb4161618abd21a39fc6a4285a2176155b0b`
+- SHA-256: `6f609b7b2d7aaaca56856fe5a88c2eb0b06c3a8d51b767b5caafd540fb317d30`
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
-### v23 fixes (startup VerifyError in NinePatch button loader)
+## v32 fix (Unlimited Super Nitrous no longer sticks after toggle off)
 
-v22 crashed in `CSRPlayerActivity.onCreate` while verifying `ModMenu` because
-`makeNinePatchDrawable` passed its `byte[]` chunk register as the
-`NinePatchDrawable` constructor's `Rect` argument (`VerifyError: register v4
-has type Reference: byte[] but expected Reference: android.graphics.Rect`).
-v23 fixes the constructor register mapping. It also replaces the hand-built
-9-patch chunk with the exact serialized chunks aapt2 emits for the four
-extracted button PNGs (embedded as byte arrays in `ModMenu.getButtonChunk`),
-matching the game's compiled-resource 9-patch data byte-for-byte.
+`nitrousfail.jpg` showed `Unlimited Super Nitrous` toggled OFF (`flags=0x10`)
+while the High Stakes screen still displayed `YOU HAVE BOOST NITROUS!`, even
+after restarting the game. Root cause: `hook_get_account` wrote `999` directly
+into `Account+0x64` (SuperNitrous), which is part of the persisted `Account`
+object saved by `UserManager`. Turning the flag off restored the code patches
+(`HaveBoostNitrous` / `RaceCar.Initialise`) but never restored the overwritten
+account count, so `HaveBoostNitrous`'s normal `BoostNitrousUsed < SuperNitrous`
+check (`0 < 999`) kept reporting boost nitrous forever and the value survived
+restarts.
 
-### v23 artifacts
+- `hook_get_account` now routes through `nitro_touch_account()`, which tracks
+  the `Account*` it modified and remembers its pre-mod `SuperNitrous` value
+  before writing `999` (only while flag 3 is on).
+- When flag 3 is turned off, `apply_flag_patches()` calls
+  `nitro_sync_flag_state(0)` to restore that account's original `SuperNitrous`
+  value immediately (mutex-protected against the Unity thread).
+- A `999` value encountered while the flag is off (or as the starting value of
+  an account that was contaminated by an older build) is treated as mod
+  residue and scrubbed back to `0`, repairing existing saves as soon as
+  `get_currentAccount` is next called.
+- `BoostNitrousUsed` hook and the two dynamic code patches are unchanged.
+
+### v32 artifacts
 
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v23.apk` and
+  `work/CSR-Racing-v5.1.5-ModMenu-v32.apk` and
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `b07f8db787bcf016b2be03b6bc87edbcf98e0ed5a0478a41b23c3ae2ec6f85f4`
+- SHA-256: `1a3ee3c4e240ff161fa883f105422ad7ca24f75bb5912845e51233a18bc8ad2a`
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
-### v22 fixes (exact in-game black/blue button skins via 9-patch)
+## v33 fixes (floating MOD button uses the black game button skin)
 
-Replaced the v21 procedural button gradients with the game's actual button
-artwork, reversed from the `GUIFast_SmallStuff_Tint` UI atlas used by the
-in-game Options screen and Confirm dialog (`buttonsref*.jpg`):
+`modyellow.jpg` showed the draggable floating `MOD` button still using the
+in-game yellow/orange bevel plate (`mod_button`, cleaned from
+`GUIFast_BigButtons`) with dark text and a gold gradient fallback.
 
-- **Black glossy normal** (`btn_black_normal.png`, 36x66): rounded left cap
-  (82,266)-(98,332) + 4px stretchable center strip (433,140)-(437,206) +
-  mirrored right cap;
-- **Black pressed** (`btn_black_pressed.png`, 36x66): flat black/grey-outline
-  cap (82,137)-(98,203) + strip (428,140)-(432,206) + mirrored cap;
-- **Blue glossy normal** (`btn_blue_normal.png`, 48x80): cyan glowing cap
-  (109,260)-(131,340) + strip (423,134)-(427,214) + mirrored cap;
-- **Blue flat pressed** (`btn_blue_pressed.png`, 34x72): cap
-  (50,135)-(65,207) + strip (438,138)-(442,210) + mirrored cap.
+- `createFloatingButton()` now styles the button with `makeSteelBg()` — the
+  same black game 9-patch button skin (`btn_black_normal` /
+  `btn_black_pressed` via `makeBlackButtonBg()`) already used by the main
+  panel, Resource Manager, and config-screen buttons — and sets the `MOD`
+  label to the matching light game text color (`-854536`).
+- Removed the now-unused `makeGoldGradient()` helper and the `mod_button`
+  asset extraction (the extracted GUI asset set is now 25 PNGs).
+- Button size, padding, condensed typeface, letter spacing, elevation,
+  drag/touch handling, and panel positioning are unchanged.
 
-`scripts/extract_gui_assets.py` now extracts these four 9-patch skins at build
-time. `ModMenu.smali` builds the serialized 9-patch chunk
-(`makeNinePatchChunk`), loads the PNG as a `NinePatchDrawable`
-(`makeNinePatchDrawable`, bitmap density pinned to the display density so the
-game's native pixel scale is kept), and wires normal/pressed states through
-`StateListDrawable`. `makeButton`, tabs, primary buttons and main option rows
-now use these exact skins (main rows use the black glossy skin; toggles use the
-black/blue glossy tracks; active tabs/primary actions use blue; secondary
-actions use black). The v21 procedural gradients remain only as fallback if an
-asset cannot be loaded.
-
-### v22 artifacts
+### v33 artifacts
 
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v22.apk` and
+  `work/CSR-Racing-v5.1.5-ModMenu-v33.apk` and
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `07ffc122b756757c1fe65d3e611927fb4daf3afb6b148de39b7716ffabfa1c30`
+- SHA-256: `afed4908d90f6b327016448686594710430bff2d1de2a4b4b71ced4adbdd1562`
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
-
-### v21 fixes (black and blue game-style buttons)
-
-Restyled the mod menu controls after the game's black and blue buttons
-(`buttonsref.jpg`, `buttonsref2.jpg`, `buttonsref3.jpg`) using pure
-`GradientDrawable`/`StateListDrawable` backgrounds instead of the gold
-`energy_bar.png` and steel `bar_frame.png` menu-button assets:
-
-- **Default/black buttons** (`makeButton`, `makeTabButton`, `makeSmallButton`,
-  inactive resource tabs, BACK/CLOSE, etc.): rounded glossy black button with a
-  silver upper gradient fading to pure black at the middle and a dark lower
-  bevel; pressed state is flat black with a grey outline;
-- **Primary/blue buttons** (`stylePrimaryButton` — INSTANT PROGRESS,
-  SET LANGUAGE, RESOURCES, GIVE ALL, MAX ALL, ALL CARS MAX, upgrade MAX — and
-  the active resource tab): rounded glossy cyan-blue button with a bright cyan
-  border and soft outer glow; pressed state is flat medium blue with a darker
-  blue outline; dark navy label text;
-- **Panels, row cards and content panes** switched from blue-grey steel to
-  near-black gradients with a silver-blue border;
-- **Toggle switches** now use the black button track with a grey knob when off
-  and the blue button track with a white knob when on;
-- **Resource accents**: CARS/UPGRADES headers changed from gold to cyan; OWNED
-  and LVL pills use dark blue fills with blue borders and light-cyan text;
-- the floating yellow **MOD** button keeps its game plate as in the reference
-  screenshot.
-
-### v21 artifacts
-
-- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v21.apk` and
-  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `9f847f9d41166242443e3a5cb2f5bd80acca98e94122b8bd1fce141c0b84758a`
-- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
-
-### v20 fixes (normal-size SET LANGUAGE button)
-
-The default `makeButton` steel background uses the game's `bar_frame.png`
-asset; its intrinsic height forced the full-width **SET LANGUAGE** button to
-render as a tall heavy-framed bar (seen in `menulang.jpg`). v20 applies
-`stylePrimaryButton` to **SET LANGUAGE**, matching **RESOURCES** and
-**INSTANT PROGRESS** with the compact gold action-button geometry.
-
-### v20 artifacts
-
-- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v20.apk` and
-  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `4bcd62dc4907865cc8230f8bfb0d05e867e214bfbac971899aa53eb7f153ff1b`
-- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
-
-### v19 fixes (menu cleanup + per-app language override)
-
-Main panel changes:
-
-- removed the **ALL ON** and **ALL OFF** footer buttons and their `setAll`
-  handler; the bottom footer now contains only the **RESOURCES** button;
-- added a **SET LANGUAGE** action below **INSTANT PROGRESS**. It opens a
-  single-choice dialog with `System default`, `English`, `German`, `Spanish`,
-  `French`, `Italian`, `Japanese`, `Korean`, `Portuguese (Brazil)`, `Russian`,
-  and `Chinese` (`ModMenu$LangListener.smali` handles selection and dismissal).
-
-Language implementation:
-
-- selected locale is persisted in `modmenu.cfg` as `language=<locale>` (empty
-  means system default); `saveConfig()` preserves it alongside the flag mask,
-  and `ModMenu.getLanguageOverride(Context)` lazily reads it before/without the
-  mod UI being created;
-- `scripts/apply_smali_patch.py` now patches
-  `CSRPlayerActivity.getLanguages(I)` (the Java system-locale query used by
-  `AndroidPlatform.GetCurrentLocale` → `LocalisationManager.GetSystemLanguage`)
-  to return the saved override instead of `Locale.getDefault().toString()`, and
-  copies `ModMenu$LangListener.smali` into the APK;
-- supported locale values mirror Android `Locale.toString()` forms:
-  `en_US`, `de_DE`, `es_ES`, `fr_FR`, `it_IT`, `ja_JP`, `ko_KR`, `pt_BR`,
-  `ru_RU`, `zh_CN`. The game maps these to its localisation asset codes
-  `EN/DE/ES/FR/IT/JA/KO/PT-BR/RU/ZH`;
-- selecting a language shows a confirmation toast and takes effect after
-  restarting the app (Unity loads localisation at startup), without changing
-  the phone's system language.
-
-### v19 artifacts
-
-- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v19.apk` and
-  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `2fb5de8b2ca5375692d2efc9e95e2d9abc4ebba3242d86f34a3443c633c40f25`
-- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
-
-### v18 fixes (relay event Instant Progress no longer opens broken relay results screen)
-
-`relayfail.log` showed Instant Progress on the 9th Shakedown relay event
-completing the event and playing the narrative cutscene, then failing ~5 s
-later when the map reactivated:
-
-```
-ArgumentOutOfRangeException: Parameter name: index
-  at List`1[T].get_Item
-  at RelayResultsScreen.InitRaceCompletedAnim ()
-  at RelayResultsScreen.SwitchState
-```
-
-Cause: `PlayerProfile.RaceCompleted` `0x6168ec` adds a single partial relay
-leg to `RelayManager` via `SetRaceResult` `0x87554c` whenever the event has the
-relay flag (`event+0x5d`). Instant Progress skips the relay sequence and never
-runs `SetupGrindRelay`, so for the relay/grind event `RelayManager.GetRaceCount`
-`0x875c24` returns 0 from unset grind state while `GetRacesDone` `0x875ba4`
-returns 1. Map activation calls `RelayManager.GoToNextRelayRaceIfRequired`
-`0x87633c`, which opened `RelayResultsScreen`; `SetupResultPrefabs` built zero
-rows for count 0, then `InitRaceCompletedAnim` indexed row `racesDone - 1` and
-threw, leaving the relay screen unresponsive.
-
-v18 calls `RelayManager.ResetRelayData` `0x876284` before and after
-`PlayerProfile.RaceCompleted` for relay events, clearing the partial result
-list and seen-results flag. `GoToNextRelayRaceIfRequired` then sees
-`GetRacesDone() == 0` and does not open the results screen, so Instant Progress
-returns straight to the map with the event pin already marked raced.
-
-### v18 artifacts
-
-- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v18.apk` and
-  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `8ab00ffd813b4ff9d7b6b085a7df308d5b6717a4f7106bd820a21779a118b84c`
-- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
-
-### v17 fixes (correct smali branch polarity in panel positioning)
-
-v16 removed the panel's layout margins, so with no successful repositioning the
-menu sat at `(0,0)`. The positioning helper's smali guards were inverted:
-
-- `if-nez v0, :ret` branches when the reference is non-null, so
-  `positionPanelsBelowButton` returned immediately because `floatingButton`
-  was always present;
-- the same polarity issue affected the panel/view/activity null checks, the
-  width/height fallback checks (`if-lez` where `if-gtz` was intended), and the
-  visible-height check.
-
-v17 corrects every branch (`if-eqz` for null early-return, `if-gtz`/`if-lez`
-for positive/zero comparisons), so the helper actually runs, follows the
-button during drag, and positions either panel just below it.
-
-### v17 artifacts
-
-- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v17.apk` and
-  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `d3724f35445ad4dea60d88ccdec97efcb328811894fa01238f091cb44925ac4c`
-- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
-
-### v16 fixes (panel follows MOD button reliably)
-
-v15 moved the button but the panel stayed at its original top-left position.
-The drag path updates the button with `setX`/`setY` before calling the panel
-position helper; `onTouch` catches `Throwable` and logs `touch handling failed`,
-so an exception in the helper leaves the button moved while the panel remains
-fixed. v15 used a `MarginLayoutParams` cast, `setLayoutParams`, `Math.round`, and
-an explicit measure pass inside that helper.
-
-v16 removes that fragile path:
-
-- the main and Resource Manager panels are created with zero layout margins, so
-  their layout origin is stable at `(0,0)`;
-- panels are positioned directly with `View.setX`/`View.setY` using the button's
-  absolute X and its bottom + `4dp`;
-- width uses `getWidth()` then the layout-param width (no cast), with height
-  measured only for a visible panel that has not been laid out yet;
-- `float-to-int` replaces `Math.round` and both panels are still clamped to the
-  display bounds.
-
-### v16 artifacts
-
-- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v16.apk` and
-  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `5257cf309f2d0850bc846481a0396dc7e896d2c99bffa11c0a7a35a8804e08a0`
-- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
-
-### v15 fixes (menu pinned directly below the MOD button)
-
-The floating **MOD** button was draggable, but the main panel and Resource
-Manager panel remained at a fixed top-left position. `ModMenu.smali` now:
-
-- adds `positionPanelsBelowButton()` / `positionPanelView(View,int,int)`;
-- anchors both panels' left edge to the floating button's current X and places
-  their top just below the button's measured bottom (`buttonY + buttonHeight +
-  4dp`);
-- clamps the panel to the display bounds using its real/resource-panel width
-  and measured height so it stays usable near screen edges;
-- repositions the panels on every drag move and whenever the main or Resource
-  Manager panel is shown, so the menu follows the MOD button wherever it is
-  moved.
-
-### v15 artifacts
-
-- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v15.apk` and
-  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `9a61939d4e889139c39dda5fcbd36c36565dbfaeb0ef1804cb1f23dedf9751de`
-- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
-
-### v14 fixes (faster narrative dialogue/cutscene transitions)
-
-Instant Progress on a narrative/dialogue event froze for several seconds before
-the scene appeared. `noprogress3.log` showed `PostRaceSetupForNarrativeScene`
-blocking the Unity main thread while `CSRNotificationServiceClient` (`l.smali`)
-synchronously removed and added local notifications. Each Java IPC call waited
-up to 500 ms (`0x1f4`) for `CSRNotificationService` in
-`FutureTask.get(500 ms)`; when the service was cold, repeated calls timed out
-one after another (five 500 ms stalls = 2.5 s in the log, more on other
-devices), freezing the whole game before the cutscene screen appeared.
-
-v14 patches the three wait constants in `l.smali` (methods `b`, `c`, and `f`)
-from 500 ms to 50 ms (`0x32`):
-
-- the service `Intent` is still started/delivered asynchronously;
-- a timeout already returned 0 / `""`, so this only bounds the worst-case
-  main-thread stall and preserves the response when the service answers quickly;
-- expected dialogue transition stall drops from 2.5-5 s to roughly 0.25-0.5 s
-  (or less once the notification service is warm).
-
-### v14 artifacts
-
-- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v14.apk` and
-  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `9db9be94a58489ee2a26df4ca973d24b30561dcc9055ba7fc50a0ab1993b2649`
-- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
-
-### v13 fixes (unlimited-fuel startup hang)
-
-With Unlimited Fuel already persisted on, startup hung on the CSR logo after the
-publisher logos. `fuelhang.log` showed repeated managed exceptions:
-
-- `NullReferenceException at IAPDatabase.UpgradedGasTankSize`
-- called from `FuelNavBarUI.Awake` and `MetricsCalculate.CurrentFuel` during
-  `CSRInitialisation` / `CSRSystemOrderAsync`
-
-The `PlayerProfile.GetFuel` hook returned `FuelManager.CurrentMaxFuel` (`0x8286fc`)
-whenever the fuel flag was on. `CurrentMaxFuel` dereferences
-`IAPDatabase.Configuration` / `CurrenciesConfiguration` without null guards, but
-`GetFuel` is called early in startup before those configs are loaded. The
-exception aborted the initialization coroutine, leaving the logo screen.
-
-v13 replaces that call with a null-safe equivalent:
-
-- if the profile has the upgraded fuel tank (`profileData+0x548`), read
-  `GameDatabase.IAPs` (`+0x88`) -> `IAPDatabase.Configuration` (`+0x28`) ->
-  upgraded tank size (`+0x4c`) only when each pointer is non-null;
-- otherwise read `GameDatabase.Currencies` (`+0x40`) ->
-  `CurrenciesConfiguration` (`+0x28`) -> fuel config (`+0x18`) -> max fuel
-  (`+0x1c`), again guarded;
-- if the config is not loaded yet, return the vanilla `GetFuel` result so startup
-  continues normally; once config is available, GetFuel reports a full tank;
-- `SpendFuel` hook now also only short-circuits when the profile data pointer is
-  valid, otherwise it falls back to vanilla.
-
-### v13 artifacts
-
-- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v13.apk` and
-  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `4c79f1888ed6c1e6ddd3282d75a2196a102c445a719e288d91e1481d94cff401`
-- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
-
-### v12 fixes (instant map pin refresh for restriction/ladder races)
-
-Instant Progress only called `CareerModeMapScreen.AutoSelectGroupOrEvent`
-(`0x731ff0`) on non-World-Tour events. That advances the selected event pane but
-does not rebuild the map pins:
-
-- career restriction and ladder pins are created by
-  `ProgressionMapPinsDatabase.Populate` (`0x640fb8`) from
-  `RaceEventQuery.GetRestrictionEvent` / `GetLadderEvent`, so the existing pin
-  still points at the completed event because the game normally rebuilds them in
-  `CareerModeMapScreen.OnActivate` / `OnPanelSelected`. v12 clears
-  `CareerModeMapEventSelect.RemoveAll` (`0x68faf8`) and re-runs
-  `CareerModeMapScreen.SingleplayerPanelSetup` (`0x7318dc`), which repopulates the
-  pins and auto-selects the new current event (matching re-entering the map);
-- the refresh branch now checks the active `CareerModeMapScreen` pane
-  (`get_mapPaneSelected` `0x72e0b0`) instead of only `IsWorldTourRace` /
-  scheduled pins, so any event on the TierX/World Tour map (pane `5`, including
-  restriction/ladder pins) uses `TierXManager.RefreshThemeMap` (`0x66a9f8`),
-  which already clears and repopulates all TierX pins; career panes `0..4` use
-  the `RemoveAll` + `SingleplayerPanelSetup` refresh;
-- added refresh log line with pane/EventSelect pointers.
-
-### v12 artifacts
-
-- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v12.apk` and
-  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `ce82c92894d016abae346566db537f656307943c3afaede54e4c2b564d0d1fe6`
-- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
-
-### v11 artifacts
-
-- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v11.apk` and
-  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `5e53eaefba917c4234cc6e8830fa85de3840e50b42bf4f43d87c1c0699d11ee4`
-- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
-
-### v10 artifacts
-
-- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v10.apk` and
-  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `be5238ac483d430b4a3d5778e2b1ea31ea53a82a1a8b04ef280f4d1e45c4dc3e`
-- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
-
-### v9 artifacts
-
-- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `work/CSR-Racing-v5.1.5-ModMenu-v9.apk` and
-  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `5acb94794949d46e1c257e537cd8e9474607672cccc7a5ec63e1ed9252f758a4`
-- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
-
-### v8 artifacts
-
-- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (built from base APK)
-- `work/CSR-Racing-v5.1.5-ModMenu-v8.apk` (also copied to
-  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `6e146bfc2fc62b9d06b00013ce48ab6e71b56216cf6f40d76188b1e8115f5c3c`
-- Signed with the same `work/dailybattle.keystore` key as v3–v7
-  (`CN=DailyBattlePatch`, cert SHA-256
-  `1b76b86238646f223fcfab1c5be9d7988f59b477e99bb4895c6aad2c668392bd`)
-  so it updates an existing modded installation.
-- Repack differences: `classes.dex` replaced, `lib/arm64-v8a/libmodmenu.so` added,
-  20 PNGs added under `assets/modmenu/`, signature entries updated. `resources.arsc`
-  stays `ZIP_STORED` and byte-identical; all other game entries unchanged.
-
-## v7 Game GUI elements
-
-The overlay now looks like part of CSR Racing by loading real textures extracted from
-the supplied base APK's Unity `assets/bin/Data` at build time. Nothing extracted is
-committed to the repo: `scripts/extract_gui_assets.py` reads the Texture2D objects
-using UnityPy, crops/processes them, and `build_modmenu.sh` repacks them into
-`assets/modmenu/*.png`. At runtime `ModMenu.smali` opens those assets via
-`AssetManager` → `BitmapFactory` → `BitmapDrawable`.
-
-Game GUI elements used:
-
-- **Panels:** dark steel 3-colour gradient with the game's silver border
-  (`makePanelBg`), plus the game's carbon-fibre `top-bar-2` texture tiled into a
-  `header_bar` strip at the top of both panels.
-- **Branding:** the CSR logo cropped from the game's `LogoAtlas` (`logo_csr`) in the
-  header; titles use the game-like condensed bold typeface (`sans-serif-condensed`)
-  and game palette (white/silver/gold on dark metal).
-- **Floating launcher:** the in-game yellow/orange bevel button
-  (`GUIFast_BigButtons`, with the `+` glyph cleaned off to leave the button plate)
-  as `mod_button` background with black condensed `MOD` text.
-- **Buttons / tabs:** primary actions and active tabs use the game's orange
-  `Bar_Energy` texture; secondary buttons and inactive tabs use the game's metallic
-  `Bar_Frame` texture; footer/row buttons get game gold/steel fallbacks.
-- **Toggles:** ON track uses `Bar_Energy`; OFF track uses `Bar_Frame`, with silver
-  circular thumbs instead of default Android checkboxes.
-- **Close button:** red X badge cropped from `GUIFast_SmallStuff_Tint` (`close_x`).
-- **Main feature icons:** actual game textures for each toggle row — `fuelcost_blue`,
-  nitrous bottle from `all-upgrades-icon`, speedometer from `PlayerProfileAtlas`
-  (Auto Perfect Shift), and recoloured `Pin_battle` silhouette (Fix Daily Battle);
-  the Instant Progress button uses the game's `go_race_button` checkered arrow
-  (`icon_win`).
-- **Resource Manager:** CARS/UPGRADES tabs get the game's car badge
-  (`PlayerProfileAtlas`) and wrench icon; car rows show the car badge and game
-  gold/steel owned-state cards; upgrade rows show the game's seven upgrade icons
-  cropped from `all-upgrades-icon` (Engine, Turbo, Intake, Nitrous, Body, Tires,
-  Transmission) with a game-styled gold `LVL n/5` badge and gold/steel buttons.
-- Status lines use the metallic `Bar_Frame` texture / silver text.
-- All existing flags, config persistence, drag behaviour, JNI hooks, resource
-  actions, tags, and click routing are unchanged.
-
-### v7 artifacts
-
-- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (built from base APK)
-- `work/CSR-Racing-v5.1.5-ModMenu-v7.apk` (also copied to
-  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `f5e480d72b619b884014950dc777ebb246014181e79a71aca14faed454cff398`
-- Signed with the same `work/dailybattle.keystore` key as v3–v6
-  (`CN=DailyBattlePatch`, cert SHA-256
-  `1b76b86238646f223fcfab1c5be9d7988f59b477e99bb4895c6aad2c668392bd`)
-  so it updates an existing modded installation; the repo default debug keystore
-  will not match prior releases.
-- Repack differences: `classes.dex` replaced, `lib/arm64-v8a/libmodmenu.so` added,
-  20 PNGs added under `assets/modmenu/`, signature entries updated. `resources.arsc`
-  stays `ZIP_STORED` and byte-identical; all other game entries unchanged.
-
-## v6 Resources redesign
-
-- **Wider Resource Manager:** panel width is now `min(screenWidth - 24dp, max(320dp, 72% screenWidth))`
-  so the tab uses much more horizontal space while staying inside screen margins.
-- **Browser-style tabs:** compact `CARS` / `UPGRADES` tabs with top-rounded corners sit in a
-  left-aligned tab strip above a divider and a styled content pane card. Active tab uses the
-  cyan gradient; inactive tab is dark with muted text.
-- **Cars tab:**
-  - Single compact toolbar row: `GIVE ALL`, `REVOKE ALL`, centered page/owned counter, `PREV`, `NEXT`.
-  - Cars are now styled list cards (owned cards get a cyan-tinted fill/stroke and `OWNED` pill;
-    unowned cards get a dark card and `ADD`), with the whole row tappable.
-  - Compact buttons and 88dp scroll area sized to fit landscape screens.
-- **Upgrades tab:**
-  - Single-line selected-car header and one 4-button action row (`MAX ALL`, `ZERO ALL`,
-    `ALL CARS MAX`, `ALL CARS ZERO`).
-  - Each upgrade is a styled card with name left, cyan `LVL n/5` badge, and compact `MAX` / `0` buttons.
-  - Compact `BACK` / `CLOSE` buttons are left/right aligned in the footer instead of full-width bars.
-- Main panel/behavior unchanged from v5; all native hooks, tags, and resource actions preserved.
-
-### v6 artifacts
-
-- `work/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `09b9074b2960ddd7cc8b473666d21ea5c21944c70bd6e8edc9c969192bde4b60`
-- Previous v5 UI APK kept at `work/CSR-Racing-v5.1.5-ModMenu-v5.apk`
-- v4 backup kept at `work/CSR-Racing-v5.1.5-ModMenu-v4-oldui.apk`
-
-## v5 UI redesign
-
-Redesigned the whole in-game overlay to replace the flat/dated panel shown in
-`modmenudesign1.jpg`:
-
-- **Theme:** dark navy vertical gradient panels, rounded corners, cyan accent bar,
-  elevated cards, high-contrast typography, and a cyan-gradient `MOD` launcher button.
-- **Main panel:**
-  - Header with accent bar, `CSR MOD MENU` title, top-right `×` close button, and the
-    `native=OK  flags=0x...` status shown as a compact monospace pill.
-  - Feature toggles are now full-row cards with a custom animated-looking pill
-    switch (drawn with `StateListDrawable` + rounded layers) instead of default
-    Android checkboxes. Tapping anywhere on a row toggles the feature.
-  - Compact footer with `ALL ON` (primary cyan), `ALL OFF`, and accent-outlined
-    `RESOURCES` buttons, sized to fit the landscape game screen.
-- **Resource Manager:**
-  - Matching styled header, active/inactive tab highlighting for `CARS` / `UPGRADES`,
-    card-styled list rows, single-line ellipsized status line, and a compact fixed-height
-    scroll area so the panel fits on screen.
-  - Shared styled button/card helpers for cars, upgrades, paging, and footer actions.
-- **Behavior preserved:** all 5 flags, config persistence, drag-to-move `MOD` button,
-  resource manager commands, and JNI/native symbols are unchanged.
-
-### v5 artifacts
-
-- `work/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
-  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `4d8981297d0a9d81aa4d3339f98b7da422e90ac1778f9bc48750f59de2ce484d`
-- Previous signed v4 backup: `work/CSR-Racing-v5.1.5-ModMenu-v4-oldui.apk`
-- Same package name `com.naturalmotion.csrracing`; use an app cloner for a side-by-side
-  install. `resources.arsc` remains `ZIP_STORED`; core game files unchanged.
-
-## Final artifacts (v4)
-
-- `work/CSR-Racing-v5.1.5-ModMenu-v4-oldui.apk` (also copied to `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: `da2e6790248f8788ac542ded532503e1f0497722ce93d0921330201e6972ac89`
-
-## Startup crash fix (hook install race)
-
-`startcrash.log` showed SIGSEGV at `pc=0` on UnityMain while `nativeInit()` was still installing inline hooks. Each hook was patched to its replacement before the corresponding `orig_*` trampoline pointer was assigned, so a concurrent UnityMain call into an already-patched function (e.g. `get_BoostNitrousUsed`/`get_currentAccount`) jumped to the replacement, which called a still-NULL original pointer.
-
-Fixed by adding `mod_hook_install_b_ex` / `mod_hook_install_b_offset_ex` in `hook.c`: the trampoline pointer is published atomically into the `orig_*` slot **before** the target instruction is patched. All hook wrappers also null-check their original pointers. No post-install assignment block remains.
-- `v4` fixes Resource Manager upgrade PP refresh: `rm_apply_all_cars_upgrades_action` now recalculates every owned car's `CurrentPPIndex +0xa4` / `TightLoopQuarterMileTime +0xa8` (temporarily pointing `ProfileData.CurrentlySelectedCarDBKey +0x2a0` at each car and calling `UpdateCurrentPhysicsSetup 0x61837c`, which writes PP via `SetPerformancePotentialStats 0x74a6b0`), then restores/refreshes the real current car. A deferred hook on `CarSelectScreen.Update 0x74fc0c` rebuilds the active My Cars list (`CarSelectScreen.Rebuild 0x74f8b0`) after upgrade actions so PP labels refresh without leaving the screen.
-- `v3` adds the **Fix Daily Battle** checkbox (flag id `6`, config key `dailybattle`): dynamically patches/unpatches `PlayerProfile.GetTimeUntilNextDailyBattle` at file offset `0x613e54` (`0x1400004b` `b 0x613f80` ↔ `0x14000031` `b 0x613f18` clamp path).
-- Signed with `work/dailybattle.keystore` (alias `dailybattle`, pass `dailybattle`), v1/v2/v3 verified.
-- Original package name `com.naturalmotion.csrracing` preserved (use an app cloner for side-by-side install).
-- Only changes: patched `classes.dex` (new `com.bossalien.racer01.ModMenu` v2 + existing attach call at end of `CSRPlayerActivity.onCreate`) and new deflated `lib/arm64-v8a/libmodmenu.so`.
-- Original `libil2cpp.so`, `AndroidManifest.xml`, `resources.arsc` (still ZIP_STORED), and all other entries copied unchanged.
-
-## v2 corrections
-
-1. **Draggable MOD button fixed** — `ModMenu.handleTouch` rewritten: uses `getActionMasked`, raw-coordinate delta + touch slop, moves with `view.setX/setY` clamped to screen, click only fires on tap (`performClick`) and not after drag; touch events are consumed.
-2. **Old Unlock / Free Cars and Free / Max Upgrades toggles removed** — main panel now has 4 flags only (IDs preserved; Instant Win Race `5` was later replaced by the Instant Progress button in v8): Infinite Fuel `0`, Unlimited Super Nitrous `3`, Auto Perfect Shift `4`, Fix Daily Battle `6`. Legacy flags 1/2/5 are ignored/masked from config. Their old hooks (GetOwnedCar auto-grant, GetCurrentCar/GetCurrentCarUpgradeSetup auto-max, upgrade cost getters) and free car-purchase patches were removed.
-3. **Resource Manager panel added** (`RESOURCES` button):
-   - **CARS tab**: paginated list of runtime `CarDatabase.GetAllCars` entries (~163, 20/page), each row toggles give/revoke for that car; `GIVE ALL` / `REVOKE ALL` buttons; page/owned status label.
-   - **UPGRADES tab** (applies to currently selected owned car): per-type rows (`Engine`, `Turbo`, `Intake`, `Nitrous`, `Body`, `Tires`, `Transmission`) with current level `LVL n/5` and `MAX`/`0` buttons; `MAX ALL`/`ZERO ALL` for current car; `ALL CARS MAX`/`ALL CARS ZERO` for all owned cars.
-   - Revocation is clean: cars are removed from `CarsOwned` + `NewCars`, `LastAcquiredCar` cleared, selected car replaced with highest-PP remaining owned car (or database default starter key if none), cached setup/physics rebuilt, profile save requested. Upgrades reset `levelOwned`, `levelFitted`, and `evoOwned` to 0 (max sets all to 5); cached setup/physics rebuilt, save requested. Money/gold balances are never touched.
-4. **Unlimited Super Nitrous now works in all races** — in addition to forcing `HaveBoostNitrous=1`, `Account.SuperNitrous(+0x64)=999` and `BoostNitrousUsed=0`, flag 3 dynamically NOPs the remaining race eligibility branch in `RaceCar.Initialise` at `0x647f68` (`tbz w0,#0,0x647f94` `0x36000160` -> `nop` `0xd503201f`). Human car (`w19&1`) falls through to `ApplySuperNitrous(creator, 1.0f)`; AI still uses factor `0.0f` and returns early. HUD/input/activation are automatic once `Engine+0x80` (+0x84) and `Wheels+0x38` are set. Normal-race rewards skip `DoRaceReward` because `IsHighStakesEvent` is unchanged, so boss-challenge state/used count are not mutated. Patches restored when toggle off.
 
 ## Current native hooks / patches
 
