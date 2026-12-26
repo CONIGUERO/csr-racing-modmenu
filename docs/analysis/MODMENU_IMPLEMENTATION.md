@@ -122,6 +122,25 @@ more issues were fixed:
   not opened over a crew/narrative cutscene screen.
 - added final-screen and XP database log lines for diagnostics.
 
+### v23 fixes (startup VerifyError in NinePatch button loader)
+
+v22 crashed in `CSRPlayerActivity.onCreate` while verifying `ModMenu` because
+`makeNinePatchDrawable` passed its `byte[]` chunk register as the
+`NinePatchDrawable` constructor's `Rect` argument (`VerifyError: register v4
+has type Reference: byte[] but expected Reference: android.graphics.Rect`).
+v23 fixes the constructor register mapping. It also replaces the hand-built
+9-patch chunk with the exact serialized chunks aapt2 emits for the four
+extracted button PNGs (embedded as byte arrays in `ModMenu.getButtonChunk`),
+matching the game's compiled-resource 9-patch data byte-for-byte.
+
+### v23 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v23.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `b07f8db787bcf016b2be03b6bc87edbcf98e0ed5a0478a41b23c3ae2ec6f85f4`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v22 fixes (exact in-game black/blue button skins via 9-patch)
 
 Replaced the v21 procedural button gradients with the game's actual button
