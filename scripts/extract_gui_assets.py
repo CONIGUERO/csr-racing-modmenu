@@ -55,7 +55,6 @@ def _load_modules():
 NEEDED_TEXTURES = {
     "top-bar-2",
     "LogoAtlas",
-    "GUIFast_BigButtons",
     "GUIFast_SmallStuff_Tint",
     "fuelcost_blue",
     "all-upgrades-icon",
