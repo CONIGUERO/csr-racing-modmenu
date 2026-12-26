@@ -1042,9 +1042,10 @@ port.
 
 ### v34 artifacts
 
-- Built by the Java-source pipeline above to
-  `dist/CSR-Racing-v5.1.5-ModMenu.apk`; no APK SHA-256 is recorded here yet
-  (fill in after the final v34 build).
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `03e07581e8509673d8a3b77e893f366980372f58cbf5182c52847b6f2fcad6e1`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
 ## Current native hooks / patches
 
@@ -1098,10 +1099,17 @@ with a custom key, or let it create `build/debug.keystore` automatically.
 
 ### v34 Java-port verification
 
-- The planned v34 check is a clean `./scripts/setup_tools.sh` + `./build_modmenu.sh`
-  run using `tools/android.jar` and `d8`: confirm `ModMenu.class` and
-  `ModMenu$LangListener.class` compile and convert through `d8`/`baksmali`,
-  generated smali assembles with the patched base smali tree, and
-  `verify_apk.py` / `apksigner verify` pass with only the allowed APK entries
-  changed. Record the final v34 APK SHA-256 and verification log output after
-  the build.
+- A Java-to-Smali parity audit against the pre-port Smali (commit `514d30d`)
+  found no discrepancies: API/JNI descriptors, all 123 live string constants,
+  numeric colors/dimensions, 9-patch chunk bytes, control flow, and dead-helper
+  removal all matched.
+- Clean `./build_modmenu.sh` run using `tools/android.jar` and `d8` succeeded:
+  `ModMenu.java` compiled to `ModMenu.class` + `ModMenu$LangListener.class`,
+  converted through `d8`/`baksmali`, and assembled with the patched base smali.
+- `apksigner verify --verbose --print-certs` passed v1/v2/v3 and confirmed the
+  `CN=DailyBattlePatch` (`dailybattle`) signer.
+- `scripts/verify_apk.py` passed: only `classes.dex` changed; `libmodmenu.so`
+  (AArch64 ELF, 57,632 bytes) and 23 GUI PNGs were added; `resources.arsc`
+  stayed `ZIP_STORED`, 4-byte aligned, and byte-identical; `libil2cpp.so` stayed
+  identical. `classes.dex` is 2,669,824 bytes with ModMenu,
+  ModMenu$LangListener, and all 21 native methods present.

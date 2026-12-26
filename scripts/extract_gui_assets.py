@@ -2,7 +2,7 @@
 """Extract and prepare game GUI elements from a supplied CSR Racing 5.1.5 APK.
 
 The extracted PNGs are embedded in the patched APK under assets/modmenu/
-and loaded by ModMenu.smali at runtime. Nothing extracted is stored in the
+and loaded by ModMenu.java at runtime. Nothing extracted is stored in the
 repository itself; the base game APK is the source of these UI elements.
 
 Usage:
@@ -403,7 +403,7 @@ def main() -> None:
     # atlas (the same atlas used by the in-game Options screen and Confirm
     # dialog).  Each button is a 9-patch assembled from the atlas's rounded
     # left cap + 4px stretchable middle strip + horizontally mirrored right
-    # cap.  ModMenu.smali stretches them with NinePatchDrawable and swaps to
+    # cap.  ModMenu.java stretches them with NinePatchDrawable and swaps to
     # the pressed 9-patch through a StateListDrawable.
     tint = textures["GUIFast_SmallStuff_Tint"]
 
