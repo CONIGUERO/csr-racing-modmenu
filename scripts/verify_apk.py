@@ -169,6 +169,35 @@ def main() -> None:
             raise SystemExit("classes.dex does not have a DEX header")
         if b"Lcom/bossalien/racer01/ModMenu;" not in dex:
             raise SystemExit("classes.dex does not contain ModMenu")
+        if b"Lcom/bossalien/racer01/ModMenu$LangListener;" not in dex:
+            raise SystemExit("classes.dex does not contain ModMenu$LangListener")
+        for native_method in (
+            b"nativeInit",
+            b"nativeSetFlag",
+            b"nativeGetFlag",
+            b"nativeSetNumber",
+            b"nativeGetCarCount",
+            b"nativeGetCarName",
+            b"nativeIsCarOwned",
+            b"nativeGiveCar",
+            b"nativeRevokeCar",
+            b"nativeGiveAllCars",
+            b"nativeRevokeAllCars",
+            b"nativeGetUpgradeCount",
+            b"nativeGetUpgradeName",
+            b"nativeGetUpgradeLevel",
+            b"nativeSetUpgradeLevel",
+            b"nativeGiveAllUpgrades",
+            b"nativeRevokeAllUpgrades",
+            b"nativeGiveAllCarsUpgrades",
+            b"nativeRevokeAllCarsUpgrades",
+            b"nativeGetSelectedCarName",
+            b"nativeInstantProgress",
+        ):
+            if native_method not in dex:
+                raise SystemExit(
+                    f"classes.dex does not contain {native_method.decode()} native method"
+                )
         if b"Lcom/bossalien/racer01/CSRPlayerActivity;" not in dex:
             raise SystemExit("classes.dex does not contain CSRPlayerActivity")
 

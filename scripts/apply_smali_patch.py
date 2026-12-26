@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Install ModMenu.smali into a baksmali tree and patch CSRPlayerActivity.onCreate.
+"""Apply base APK smali patches to a baksmali tree.
+
+Patches notification IPC timeouts, CSRPlayerActivity.getLanguages language
+override, and CSRPlayerActivity.onCreate attach call. ModMenu smali is
+generated from Java source by build_dex.sh and installed separately.
 
 Usage: python3 scripts/apply_smali_patch.py [SMALI_ROOT]
 Default SMALI_ROOT: build/work/smali
@@ -7,10 +11,6 @@ Default SMALI_ROOT: build/work/smali
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
-MODMENU_SMALI = ROOT / "modmenu" / "ModMenu.smali"
-MODMENU_LISTENER_SMALI = ROOT / "modmenu" / "ModMenu$LangListener.smali"
 TARGET_DIR = Path("com/bossalien/racer01")
 ATTACH_CALL = "    invoke-static {p0}, Lcom/bossalien/racer01/ModMenu;->attach(Landroid/app/Activity;)V\n"
 
@@ -95,22 +95,10 @@ def patch_language_override(pkg: Path) -> None:
 
 
 def main() -> None:
-    if not MODMENU_SMALI.is_file():
-        raise SystemExit(f"missing {MODMENU_SMALI}")
-    if not MODMENU_LISTENER_SMALI.is_file():
-        raise SystemExit(f"missing {MODMENU_LISTENER_SMALI}")
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("build/work/smali")
     pkg = root / TARGET_DIR
     if not pkg.is_dir():
         raise SystemExit(f"missing package dir: {pkg}")
-
-    dst = pkg / "ModMenu.smali"
-    dst.write_text(MODMENU_SMALI.read_text())
-    print(f"installed {dst}")
-
-    listener_dst = pkg / "ModMenu$LangListener.smali"
-    listener_dst.write_text(MODMENU_LISTENER_SMALI.read_text())
-    print(f"installed {listener_dst}")
 
     patch_notification_client(pkg)
     patch_language_override(pkg)

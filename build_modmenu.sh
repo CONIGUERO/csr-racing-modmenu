@@ -12,6 +12,9 @@
 #   KS_PASS     keystore password (default: android; required with custom KEYSTORE)
 #   KEY_PASS    key password (default: same as KS_PASS)
 #   CC          C compiler for libmodmenu.so (default: clang)
+#   ANDROID_JAR Android platform android.jar (default: $TOOLS_DIR/android.jar,
+#               auto-downloaded; falls back to SDK platforms/android-35/android.jar)
+#   D8          Android d8 dex compiler (default: d8 from PATH)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -37,18 +40,64 @@ OUT_APK="$(cd "$(dirname "$OUT_APK")" && pwd)/$(basename "$OUT_APK")"
 rm -rf "$WORK_DIR"
 mkdir -p "$WORK_DIR"
 
-for bin in java python3 apksigner keytool; do
+D8="${D8:-d8}"
+for bin in java javac python3 apksigner keytool; do
   if ! command -v "$bin" >/dev/null 2>&1; then
     echo "error: missing required command: $bin" >&2
     exit 1
   fi
 done
+if [[ "$D8" == */* ]]; then
+  if [ ! -x "$D8" ]; then
+    echo "error: d8 is not executable: $D8 (set D8=/path/to/d8 or install Android build-tools)" >&2
+    exit 1
+  fi
+elif ! command -v "$D8" >/dev/null 2>&1; then
+  echo "error: missing required command: d8 (set D8=/path/to/d8 or install Android build-tools)" >&2
+  exit 1
+fi
 
-# 1. Toolchain (jars are not committed)
+# 1. Toolchain (jars and android.jar are not committed)
+EXPLICIT_ANDROID_JAR="${ANDROID_JAR:-}"
+SDK_FALLBACK_ANDROID_JAR=""
+NEED_SETUP=0
 if [ ! -f "$TOOLS_DIR/smali.jar" ] || [ ! -f "$TOOLS_DIR/baksmali.jar" ]; then
+  NEED_SETUP=1
+fi
+if [ -n "$EXPLICIT_ANDROID_JAR" ]; then
+  if [ ! -s "$EXPLICIT_ANDROID_JAR" ]; then
+    echo "error: ANDROID_JAR is set but missing or empty: $EXPLICIT_ANDROID_JAR" >&2
+    exit 1
+  fi
+elif [ ! -s "$TOOLS_DIR/android.jar" ]; then
+  for sdk in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}"; do
+    if [ -n "$sdk" ] && [ -s "$sdk/platforms/android-35/android.jar" ]; then
+      SDK_FALLBACK_ANDROID_JAR="$sdk/platforms/android-35/android.jar"
+      break
+    fi
+  done
+  if [ -z "$SDK_FALLBACK_ANDROID_JAR" ]; then
+    NEED_SETUP=1
+  fi
+fi
+if [ "$NEED_SETUP" -eq 1 ]; then
   bash "$ROOT/scripts/setup_tools.sh"
 fi
 TOOLS_DIR="$(cd "$TOOLS_DIR" && pwd)"
+if [ -n "$EXPLICIT_ANDROID_JAR" ]; then
+  ANDROID_JAR="$(cd "$(dirname "$EXPLICIT_ANDROID_JAR")" && pwd)/$(basename "$EXPLICIT_ANDROID_JAR")"
+elif [ -s "$TOOLS_DIR/android.jar" ]; then
+  ANDROID_JAR="$TOOLS_DIR/android.jar"
+elif [ -n "$SDK_FALLBACK_ANDROID_JAR" ]; then
+  ANDROID_JAR="$(cd "$(dirname "$SDK_FALLBACK_ANDROID_JAR")" && pwd)/$(basename "$SDK_FALLBACK_ANDROID_JAR")"
+else
+  echo "error: missing android.jar: $TOOLS_DIR/android.jar (set ANDROID_JAR or run scripts/setup_tools.sh)" >&2
+  exit 1
+fi
+if [ ! -s "$ANDROID_JAR" ]; then
+  echo "error: missing or empty android.jar: $ANDROID_JAR" >&2
+  exit 1
+fi
 
 # 2. Signing key: custom keystore or persistent local debug keystore
 if [ -z "${KEYSTORE:-}" ]; then
@@ -94,9 +143,11 @@ mkdir -p "$WORK_DIR/smali"
 java -Xmx1024m -cp "$TOOLS_DIR/*" org.jf.baksmali.Main disassemble \
   -a 21 -o "$WORK_DIR/smali" "$WORK_DIR/classes-orig.dex"
 
-# 4. Install ModMenu + patch CSRPlayerActivity.onCreate, then assemble classes.dex
-echo ">>> patching smali and assembling classes.dex"
-bash "$ROOT/scripts/build_dex.sh" "$WORK_DIR/smali" "$WORK_DIR/classes.dex" "$TOOLS_DIR"
+# 4. Compile ModMenu Java source to dex, merge generated smali with patched
+#    base smali, then assemble classes.dex
+echo ">>> patching smali, compiling ModMenu Java -> dex -> smali, and assembling classes.dex"
+ANDROID_JAR="$ANDROID_JAR" D8="$D8" \
+  bash "$ROOT/scripts/build_dex.sh" "$WORK_DIR/smali" "$WORK_DIR/classes.dex" "$TOOLS_DIR"
 
 # 5. Build native library
 echo ">>> building libmodmenu.so"
