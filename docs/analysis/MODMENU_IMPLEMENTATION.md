@@ -122,6 +122,31 @@ more issues were fixed:
   not opened over a crew/narrative cutscene screen.
 - added final-screen and XP database log lines for diagnostics.
 
+### v31 fixes (clean up switch knob and remove side symbols)
+
+`modalmost.jpg` showed two defects in the v30 switch art: the knob's inner
+rings/highlight read like a smaller reflected button inside the knob, and the
+`O` / `|` state markers on the uncovered side looked imprinted.
+
+- Removed both side markers (`O` ring and `|` bar) from `toggle_on.png` and
+  `toggle_off.png`.
+- Removed the inner knob rings and hard highlight ellipse; the knob is now
+  shaded smoothly per-pixel as a dome with a broad top-left soft highlight
+  and subtle bottom rim darkening, so no inner-circle/button shape remains.
+- Polished the palette: OFF is a deeper cool gunmetal capsule with a
+  vertically beveled steel rim and a cooler brushed-steel dome; ON is a
+  richer azure/cyan capsule with a bright cyan rim, outer halo and a
+  blue-glass dome knob.
+- Track geometry and size (46x26dp) are unchanged.
+
+### v31 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v31.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `6f609b7b2d7aaaca56856fe5a88c2eb0b06c3a8d51b767b5caafd540fb317d30`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v30 fixes (replace button-pill toggle switches with dedicated switch art)
 
 `modswitches.jpg` showed the main-panel ON/OFF state as a flat white/grey

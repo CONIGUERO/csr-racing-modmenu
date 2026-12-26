@@ -122,30 +122,37 @@ def _read_textures(UnityPy, data_dir: Path, wanted: set[str]):
 
 
 
-def _make_toggle_switch(on: bool, Image):
-    """Render the polished ON/OFF switch (46x26dp art at 4x, 184x104px).
 
-    The art is a recessed capsule track with a metallic/cyan-lit knob and a
-    small state marker (O on the empty OFF side, | on the empty ON side).
+def _make_toggle_switch(on: bool, Image):
+    """Render the polished ON/OFF switch art (46x26dp design, 184x104px).
+
+    Recessed capsule track with a beveled gradient rim and a smoothly shaded
+    domed knob.  No inner rings or side symbols: just clean gunmetal/steel for
+    OFF and cyan/blue glass for ON.
     """
-    from PIL import ImageDraw, ImageFilter
+    import math
+    from PIL import ImageChops, ImageDraw, ImageFilter
 
     def lerp(a, b, t):
         return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(4))
+
+    def blend(c1, c2, t):
+        return tuple(int(round(c1[i] + (c2[i] - c1[i]) * t)) for i in range(4))
+
+    def vgrad_color(stops, t):
+        for i in range(len(stops) - 1):
+            p0, c0 = stops[i]
+            p1, c1 = stops[i + 1]
+            if p0 <= t <= p1:
+                tt = (t - p0) / (p1 - p0) if p1 > p0 else 0
+                return lerp(c0, c1, tt)
+        return stops[-1][1]
 
     def vgrad(w, h, stops):
         out = Image.new("RGBA", (w, h))
         px = out.load()
         for y in range(h):
-            t = y / max(1, h - 1)
-            c = stops[-1][1]
-            for i in range(len(stops) - 1):
-                p0, c0 = stops[i]
-                p1, c1 = stops[i + 1]
-                if p0 <= t <= p1:
-                    tt = (t - p0) / (p1 - p0) if p1 > p0 else 0
-                    c = lerp(c0, c1, tt)
-                    break
+            c = vgrad_color(stops, y / max(1, h - 1))
             for x in range(w):
                 px[x, y] = c
         return out
@@ -163,157 +170,158 @@ def _make_toggle_switch(on: bool, Image):
 
     if not on:
         stops = [
-            (0.0, (72, 79, 88, 255)), (0.15, (43, 48, 55, 255)),
-            (0.5, (24, 27, 31, 255)), (0.82, (13, 15, 18, 255)),
-            (1.0, (6, 7, 8, 255)),
+            (0.0, (52, 61, 74, 255)), (0.16, (30, 36, 46, 255)),
+            (0.5, (16, 19, 25, 255)), (0.82, (9, 11, 15, 255)),
+            (1.0, (4, 5, 8, 255)),
         ]
+        outer_top = (146, 158, 174, 235)
+        outer_bot = (58, 65, 76, 225)
+        inner_line = (1, 2, 3, 220)
     else:
         stops = [
-            (0.0, (30, 127, 164, 255)), (0.16, (25, 164, 207, 255)),
-            (0.5, (22, 162, 207, 255)), (0.82, (15, 104, 137, 255)),
-            (1.0, (7, 63, 86, 255)),
+            (0.0, (74, 203, 241, 255)), (0.16, (41, 178, 226, 255)),
+            (0.5, (24, 153, 207, 255)), (0.82, (13, 106, 155, 255)),
+            (1.0, (6, 66, 104, 255)),
         ]
-    img.paste(vgrad(W, H, stops), (0, 0), track_mask)
+        outer_top = (175, 245, 255, 255)
+        outer_bot = (47, 171, 214, 235)
+        inner_line = (5, 55, 80, 230)
+    img = vgrad(W, H, stops).copy()
+    img.putalpha(track_mask)
 
-    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
-    outer_col = (122, 132, 144, 230) if not on else (132, 235, 255, 255)
-    inner_col = (2, 3, 4, 205) if not on else (5, 46, 63, 235)
-    d.rounded_rectangle(
-        [tx0 * S, ty0 * S, tx1 * S, ty1 * S], radius=rad * S,
-        outline=outer_col, width=max(1, int(0.95 * S)),
+    # Beveled gradient rim (outer border ring)
+    outer_mask = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(outer_mask).rounded_rectangle(
+        [tx0 * S, ty0 * S, tx1 * S, ty1 * S], radius=rad * S, fill=255
     )
-    d.rounded_rectangle(
-        [(tx0 + 1.0) * S, (ty0 + 1.0) * S, (tx1 - 1.0) * S, (ty1 - 1.0) * S],
-        radius=(rad - 1.0) * S, outline=inner_col, width=max(1, int(0.65 * S)),
+    inner_mask = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(inner_mask).rounded_rectangle(
+        [(tx0 + 0.95) * S, (ty0 + 0.95) * S,
+         (tx1 - 0.95) * S, (ty1 - 0.95) * S],
+        radius=(rad - 0.95) * S, fill=255,
     )
-    img = Image.alpha_composite(img, layer)
+    ring = ImageChops.subtract(outer_mask, inner_mask)
+    rim_grad = vgrad(W, H, [
+        (0.0, outer_top),
+        (0.55, lerp(outer_top, outer_bot, 0.65)),
+        (1.0, outer_bot),
+    ])
+    rim = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    rim.paste(rim_grad, (0, 0), ring)
+    img = Image.alpha_composite(img, rim)
 
+    # Dark inner outline just inside the rim
+    inner = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(inner).rounded_rectangle(
+        [(tx0 + 0.95) * S, (ty0 + 0.95) * S,
+         (tx1 - 0.95) * S, (ty1 - 0.95) * S],
+        radius=(rad - 0.95) * S, outline=inner_line,
+        width=max(1, int(0.45 * S)),
+    )
+    img = Image.alpha_composite(img, inner)
+
+    # Soft top gloss inside the track
     gloss = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    gcol = (255, 255, 255, 38) if not on else (225, 251, 255, 100)
+    gcol = (255, 255, 255, 34) if not on else (235, 253, 255, 92)
     ImageDraw.Draw(gloss).rounded_rectangle(
-        [(tx0 + 2) * S, (ty0 + 1.2) * S, (tx1 - 2) * S, (ty0 + 5.6) * S],
-        radius=4 * S, fill=gcol,
+        [(tx0 + 2.2) * S, (ty0 + 1.5) * S,
+         (tx1 - 2.2) * S, (ty0 + 5.6) * S], radius=4 * S, fill=gcol
     )
-    gloss = gloss.filter(ImageFilter.GaussianBlur(1.2 * S))
+    gloss = gloss.filter(ImageFilter.GaussianBlur(1.4 * S))
     gloss.putalpha(Image.composite(
         gloss.getchannel("A"), Image.new("L", (W, H), 0), track_mask
     ))
     img = Image.alpha_composite(img, gloss)
 
+    # ON outer cyan halo
     if on:
         glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         ImageDraw.Draw(glow).rounded_rectangle(
             [tx0 * S, ty0 * S, tx1 * S, ty1 * S], radius=rad * S,
-            outline=(85, 221, 255, 140), width=int(1.15 * S),
+            outline=(92, 226, 255, 150), width=int(1.25 * S),
         )
-        glow = glow.filter(ImageFilter.GaussianBlur(1.5 * S))
+        glow = glow.filter(ImageFilter.GaussianBlur(1.6 * S))
         img = Image.alpha_composite(glow, img)
 
     cx, cy = (13.0 if not on else 33.0), 13.0
     r = 9.6
+
+    # Knob drop shadow clipped to track
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     ImageDraw.Draw(sh).ellipse(
-        [(cx - r - 0.6) * S, (cy - r + 1.4) * S,
-         (cx + r + 0.6) * S, (cy + r + 1.8) * S], fill=(0, 0, 0, 155)
+        [(cx - r - 0.4) * S, (cy - r + 1.3) * S,
+         (cx + r + 0.4) * S, (cy + r + 1.7) * S], fill=(0, 0, 0, 170)
     )
     sh = sh.filter(ImageFilter.GaussianBlur(1.1 * S))
-    clipped = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    clipped.paste(sh, (0, 0), track_mask)
-    img = Image.alpha_composite(img, clipped)
+    sh_clip = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    sh_clip.paste(sh, (0, 0), track_mask)
+    img = Image.alpha_composite(img, sh_clip)
 
     if on:
         kg = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         ImageDraw.Draw(kg).ellipse(
-            [(cx - r - 0.5) * S, (cy - r - 0.5) * S,
-             (cx + r + 0.5) * S, (cy + r + 0.5) * S], fill=(140, 243, 255, 175)
+            [(cx - r - 0.4) * S, (cy - r - 0.4) * S,
+             (cx + r + 0.4) * S, (cy + r + 0.4) * S],
+            fill=(150, 242, 255, 155),
         )
-        kg = kg.filter(ImageFilter.GaussianBlur(1.3 * S))
-        clipped = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        clipped.paste(kg, (0, 0), track_mask)
-        img = Image.alpha_composite(img, clipped)
+        kg = kg.filter(ImageFilter.GaussianBlur(1.4 * S))
+        kg_clip = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        kg_clip.paste(kg, (0, 0), track_mask)
+        img = Image.alpha_composite(img, kg_clip)
+
+    # Smooth per-pixel dome shading for the knob
+    if not on:
+        tstops = [
+            (0.0, (228, 235, 243, 255)), (0.3, (176, 187, 200, 255)),
+            (0.62, (116, 128, 143, 255)), (0.85, (74, 84, 96, 255)),
+            (1.0, (44, 51, 60, 255)),
+        ]
+        ring_col = (14, 17, 21, 255)
+        hi_strength = 0.40
+    else:
+        tstops = [
+            (0.0, (225, 251, 255, 255)), (0.3, (161, 237, 255, 255)),
+            (0.62, (92, 208, 244, 255)), (0.85, (45, 164, 206, 255)),
+            (1.0, (17, 106, 148, 255)),
+        ]
+        ring_col = (8, 72, 104, 255)
+        hi_strength = 0.52
+
+    R = r * S
+    cxp, cyp = cx * S, cy * S
+    knob = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    kp = knob.load()
+    hx, hy = cxp - R * 0.30, cyp - R * 0.34
+    hi_col = (255, 255, 255, 255)
+    for yy in range(int(cyp - R) - 1, int(cyp + R) + 2):
+        for xx in range(int(cxp - R) - 1, int(cxp + R) + 2):
+            dx, dy = (xx - cxp) / R, (yy - cyp) / R
+            d2 = dx * dx + dy * dy
+            if d2 > 1.0:
+                continue
+            base = vgrad_color(tstops, (dy + 1.0) / 2.0)
+            hd = math.hypot((xx - hx) / R, (yy - hy) / R)
+            glow = max(0.0, 1.0 - hd / 0.95)
+            glow *= glow
+            edge = max(0.0, 1.0 - math.sqrt(d2))
+            a = min(1.0, glow * hi_strength * (0.35 + 0.65 * edge))
+            c = blend(base, hi_col, a)
+            dark = min(0.32, max(0.0, dy - 0.25) * 0.45)
+            c = blend(c, (0, 0, 0, 255), dark)
+            kp[xx, yy] = c
 
     knob_mask = Image.new("L", (W, H), 0)
     ImageDraw.Draw(knob_mask).ellipse(
         [(cx - r) * S, (cy - r) * S, (cx + r) * S, (cy + r) * S], fill=255
     )
-    if not on:
-        tstops = [
-            (0.0, (232, 237, 243, 255)), (0.28, (176, 186, 197, 255)),
-            (0.58, (118, 128, 140, 255)), (0.82, (75, 84, 93, 255)),
-            (1.0, (46, 52, 60, 255)),
-        ]
-        ring = (15, 17, 20, 255)
-    else:
-        tstops = [
-            (0.0, (255, 255, 255, 255)), (0.32, (228, 250, 255, 255)),
-            (0.62, (164, 233, 255, 255)), (0.84, (99, 205, 243, 255)),
-            (1.0, (48, 145, 187, 255)),
-        ]
-        ring = (11, 82, 110, 255)
-    th = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    tp = th.load()
-    y0, y1 = (cy - r) * S, (cy + r) * S
-    for yy in range(int(y0), int(y1) + 1):
-        t = (yy - y0) / (y1 - y0)
-        c = tstops[-1][1]
-        for i in range(len(tstops) - 1):
-            p0, c0 = tstops[i]
-            p1, c1 = tstops[i + 1]
-            if p0 <= t <= p1:
-                tt = (t - p0) / (p1 - p0) if p1 > p0 else 0
-                c = lerp(c0, c1, tt)
-                break
-        for xx in range(int((cx - r) * S), int((cx + r) * S) + 1):
-            tp[xx, yy] = c
-    img.paste(th, (0, 0), knob_mask)
-    bd = ImageDraw.Draw(img)
-    bd.ellipse(
+    knob_clip = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    knob_clip.paste(knob, (0, 0), knob_mask)
+    img = Image.alpha_composite(img, knob_clip)
+
+    ImageDraw.Draw(img).ellipse(
         [(cx - r) * S, (cy - r) * S, (cx + r) * S, (cy + r) * S],
-        outline=ring, width=max(1, int(0.8 * S)),
+        outline=ring_col, width=max(1, int(0.85 * S)),
     )
-    hl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    hd = ImageDraw.Draw(hl)
-    if not on:
-        hd.ellipse(
-            [(cx - r * 0.68) * S, (cy - r * 0.85) * S,
-             (cx + r * 0.55) * S, (cy + r * 0.02) * S],
-            fill=(255, 255, 255, 100),
-        )
-    else:
-        hd.ellipse(
-            [(cx - r * 0.68) * S, (cy - r * 0.88) * S,
-             (cx + r * 0.55) * S, (cy + r * 0.02) * S],
-            fill=(255, 255, 255, 160),
-        )
-    hl = hl.filter(ImageFilter.GaussianBlur(0.9 * S))
-    tmp = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    tmp.paste(hl, (0, 0), knob_mask)
-    img = Image.alpha_composite(img, tmp)
-    bd = ImageDraw.Draw(img)
-    ir = r - 1.45
-    bd.ellipse(
-        [(cx - ir) * S, (cy - ir) * S, (cx + ir) * S, (cy + ir) * S],
-        outline=(255, 255, 255, 70) if not on else (255, 255, 255, 145),
-        width=max(1, int(0.45 * S)),
-    )
-    bd.ellipse(
-        [(cx - 3.9) * S, (cy - 3.9) * S, (cx + 3.9) * S, (cy + 3.9) * S],
-        outline=(255, 255, 255, 40) if not on else (255, 255, 255, 90),
-        width=max(1, int(0.35 * S)),
-    )
-    if not on:
-        mx, my = 35.0, 13.0
-        bd.ellipse(
-            [(mx - 2.2) * S, (my - 2.2) * S, (mx + 2.2) * S, (my +2.2) * S],
-            outline=(122, 132, 144, 150), width=max(1, int(0.8 * S)),
-        )
-    else:
-        mx, my = 11.0, 13.0
-        bd.rounded_rectangle(
-            [(mx - 0.9) * S, (my - 2.6) * S, (mx + 0.9) * S, (my + 2.6) * S],
-            radius=0.9 * S, fill=(195, 249, 255, 215),
-        )
     return img.resize((184, 104), Image.LANCZOS)
 
 def _crop(img, box):
@@ -460,10 +468,9 @@ def main() -> None:
     assets["bar_frame"] = _crop(textures["Bar_Frame"], (0, 0, 176, 44))
     assets["energy_bar"] = _crop(textures["Bar_Energy"], (0, 0, 172, 40))
 
-    # Main-panel toggle switches (46x26dp).  These replace the old
-    # button-pill-with-white-circle look with a dedicated switch design:
-    # recessed gunmetal/cyan capsule track, steel/glowing glass knob and
-    # subtle O / | state markers on the uncovered side.
+    # Main-panel toggle switches (46x26dp).  Dedicated clean switch design:
+    # recessed gunmetal/cyan capsule track with a beveled rim and smooth
+    # steel/blue-glass dome knob (no inner rings or side symbols).
     assets["toggle_off"] = _make_toggle_switch(False, Image)
     assets["toggle_on"] = _make_toggle_switch(True, Image)
 
