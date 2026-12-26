@@ -114,8 +114,8 @@ static void apply_one_dyn(int idx, int enable) {
 #define NITRO_SIDECAR_SIZE 16u
 
 static char g_nitro_sidecar_path[512];
-static int g_nitro_sidecar_path_tried = 0;
 static int g_nitro_sidecar_path_valid = 0;
+static pthread_mutex_t g_nitro_mu = PTHREAD_MUTEX_INITIALIZER;
 
 static void nitro_put_u32(uint8_t *p, uint32_t v) {
     p[0] = (uint8_t)(v & 0xffu);
@@ -156,12 +156,14 @@ static int nitro_pkg_name_ok(const char *s, size_t len) {
     return !prev_dot;
 }
 
-/* Resolve the app-private sidecar path once from /proc/self/cmdline's first
- * argument (package name, optionally followed by ":process").  Failure simply
- * leaves persistence unavailable and callers fall back to in-memory state. */
+/* Resolve the app-private sidecar path from /proc/self/cmdline's first
+ * argument (package name, optionally followed by ":process").  Retry on each
+ * call until a valid path is found (the files directory may not exist during
+ * early startup), then reuse the cached path without re-probing. Callers must
+ * hold g_nitro_mu. Failure simply leaves persistence unavailable and callers
+ * fall back to in-memory state. */
 static int nitro_get_sidecar_path(char *out, size_t out_sz) {
-    if (!g_nitro_sidecar_path_tried) {
-        g_nitro_sidecar_path_tried = 1;
+    if (!g_nitro_sidecar_path_valid) {
         char cmd[256];
         int fd = open("/proc/self/cmdline", O_RDONLY | O_CLOEXEC);
         if (fd >= 0) {
@@ -296,7 +298,6 @@ static void nitro_sidecar_clear(void) {
         LOGE("nitro sidecar unlink failed: %d", errno);
 }
 
-static pthread_mutex_t g_nitro_mu = PTHREAD_MUTEX_INITIALIZER;
 static void *g_nitro_acct = NULL;
 static int32_t g_nitro_original = 0;
 static int g_nitro_have_original = 0;
@@ -2118,7 +2119,7 @@ Java_com_bossalien_racer01_ModMenu_nativeSetFlag(JNIEnv *env, jclass cls, jint i
     __atomic_store_n(&g_flags[(int)id], value ? 1 : 0, __ATOMIC_RELEASE);
     if (!__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE)) ensure_init();
     int rc = rm_dispatch_sync(OP_APPLY_FLAG_PATCHES, 0, 0, NULL);
-    if (rc == -10) {
+    if (rc == RM_RC_DISPATCH_NOT_READY) {
         /* Dispatch is unavailable during early startup (or if the
          * ScreenManager.LateUpdate hook failed to install): apply directly,
          * serialized by g_patch_mu. */

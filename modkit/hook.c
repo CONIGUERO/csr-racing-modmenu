@@ -72,9 +72,14 @@ static int mod_prot_from_maps(uintptr_t addr) {
 static int mod_set_prot(uintptr_t addr, size_t len, int prot) {
     if (len == 0) return 0;
     long ps = mod_page_size();
-    uintptr_t start = addr & ~(uintptr_t)(ps - 1);
-    uintptr_t end = (addr + len + (uintptr_t)ps - 1) & ~(uintptr_t)(ps - 1);
-    if (mprotect((void *)start, end - start, prot) != 0)
+    uintptr_t psmask = (uintptr_t)ps - 1;
+    if (len > UINTPTR_MAX - addr) return -1;
+    uintptr_t last = addr + len - 1;
+    uintptr_t start = addr & ~psmask;
+    uintptr_t last_page = last & ~psmask;
+    if (last_page > UINTPTR_MAX - (uintptr_t)ps) return -1;
+    uintptr_t end = last_page + (uintptr_t)ps;
+    if (mprotect((void *)start, (size_t)(end - start), prot) != 0)
         return -1;
     return 0;
 }
@@ -85,19 +90,67 @@ int mod_make_writable(uintptr_t addr, size_t len) {
     return mod_set_prot(addr, len, PROT_READ | PROT_WRITE | PROT_EXEC);
 }
 
-/* Temporarily make a code range writable/executable, saving its previous
- * protection so callers can restore it after patching and cache flushing. */
-static int mod_make_writable_saved(uintptr_t addr, size_t len, int *orig_prot) {
-    int prot = mod_prot_from_maps(addr);
-    if (mod_set_prot(addr, len, PROT_READ | PROT_WRITE | PROT_EXEC) != 0)
-        return -1;
-    if (orig_prot) *orig_prot = prot;
-    return 0;
+/* Fixed-size per-page protection snapshot for temporary W^X changes. Hook
+ * installs touch at most two pages; mod_patch_words accepts arbitrary counts,
+ * so ranges larger than this are rejected before any protection change. */
+#define MOD_MAX_PROT_PAGES 16
+typedef struct {
+    uintptr_t start; /* page-aligned start of the saved range */
+    size_t npages;
+    int prots[MOD_MAX_PROT_PAGES];
+} ModProtState;
+
+static int mod_restore_saved_prot(const ModProtState *state) {
+    if (!state) return -1;
+    if (state->npages == 0) return 0;
+    long ps = mod_page_size();
+    int rc = 0;
+    for (size_t i = 0; i < state->npages; i++) {
+        int prot = state->prots[i];
+        if (prot == 0) prot = PROT_READ | PROT_EXEC;
+        uintptr_t page = state->start + i * (uintptr_t)ps;
+        if (mprotect((void *)page, (size_t)ps, prot) != 0)
+            rc = -1;
+    }
+    return rc;
 }
 
-static int mod_restore_prot(uintptr_t addr, size_t len, int orig_prot) {
-    if (orig_prot == 0) orig_prot = PROT_READ | PROT_EXEC;
-    return mod_set_prot(addr, len, orig_prot);
+/* Temporarily make a range writable/executable, saving each covered page's
+ * previous protection so callers can restore them after patching and cache
+ * flushing. */
+static int mod_make_writable_saved(uintptr_t addr, size_t len, ModProtState *state) {
+    if (!state) return -1;
+    state->start = 0;
+    state->npages = 0;
+    if (len == 0) return 0;
+
+    long ps = mod_page_size();
+    uintptr_t psmask = (uintptr_t)ps - 1;
+    if (len > UINTPTR_MAX - addr) return -1;
+    uintptr_t last = addr + len - 1;
+    uintptr_t start = addr & ~psmask;
+    uintptr_t last_page = last & ~psmask;
+    if (last_page > UINTPTR_MAX - (uintptr_t)ps) return -1;
+    uintptr_t end = last_page + (uintptr_t)ps;
+    size_t size = (size_t)(end - start);
+    size_t npages = size / (size_t)ps;
+    if (npages == 0 || npages > MOD_MAX_PROT_PAGES) return -1;
+
+    int prots[MOD_MAX_PROT_PAGES];
+    for (size_t i = 0; i < npages; i++)
+        prots[i] = mod_prot_from_maps(start + i * (uintptr_t)ps);
+    state->start = start;
+    state->npages = npages;
+    for (size_t i = 0; i < npages; i++)
+        state->prots[i] = prots[i];
+
+    if (mprotect((void *)start, size, PROT_READ | PROT_WRITE | PROT_EXEC) != 0) {
+        (void)mod_restore_saved_prot(state);
+        state->start = 0;
+        state->npages = 0;
+        return -1;
+    }
+    return 0;
 }
 
 int mod_patch_words(uint32_t offset, const uint32_t *words, size_t count, uint32_t *out_orig) {
@@ -105,10 +158,12 @@ int mod_patch_words(uint32_t offset, const uint32_t *words, size_t count, uint32
     if (!base) return -1;
     if (!words) return -1;
     if (count == 0) return 0;
+    if (count > SIZE_MAX / 4) return -2;
+    size_t bytes = count * 4;
     uintptr_t addr = base + offset;
     if (addr & 3) return -2;
-    int orig_prot = 0;
-    if (mod_make_writable_saved(addr, count * 4, &orig_prot) != 0) return -2;
+    ModProtState prot_state;
+    if (mod_make_writable_saved(addr, bytes, &prot_state) != 0) return -2;
     uint32_t *dst = (uint32_t *)addr;
     if (out_orig) {
         for (size_t i = 0; i < count; i++)
@@ -120,8 +175,8 @@ int mod_patch_words(uint32_t offset, const uint32_t *words, size_t count, uint32
     for (size_t i = count - 1; i > 0; i--)
         __atomic_store_n(dst + i, words[i], __ATOMIC_RELAXED);
     __atomic_store_n(dst, words[0], __ATOMIC_RELEASE);
-    __builtin___clear_cache((char *)addr, (char *)(addr + count * 4));
-    if (mod_restore_prot(addr, count * 4, orig_prot) != 0) return -3;
+    __builtin___clear_cache((char *)addr, (char *)(addr + bytes));
+    if (mod_restore_saved_prot(&prot_state) != 0) return -3;
     return 0;
 }
 
@@ -162,8 +217,8 @@ int mod_hook_install(ModHook *h, uintptr_t target, void *replacement) {
     uint32_t patch[4];
     build_abs_jump(patch, (uint64_t)replacement);
 
-    int orig_prot = 0;
-    if (mod_make_writable_saved(target, 16, &orig_prot) != 0) {
+    ModProtState prot_state;
+    if (mod_make_writable_saved(target, 16, &prot_state) != 0) {
         munmap(tramp, (size_t)ps);
         h->tramp = NULL;
         return -4;
@@ -175,7 +230,7 @@ int mod_hook_install(ModHook *h, uintptr_t target, void *replacement) {
     __atomic_store_n(tw + 3, patch[3], __ATOMIC_RELAXED);
     __atomic_store_n(tw, patch[0], __ATOMIC_RELEASE);
     __builtin___clear_cache((char *)target, (char *)(target + 16));
-    int rprot = mod_restore_prot(target, 16, orig_prot);
+    int rprot = mod_restore_saved_prot(&prot_state);
     h->installed = 1;
     if (rprot != 0) return -6;
     return 0;
@@ -245,8 +300,8 @@ int mod_hook_install_b_ex(ModHook *h, uintptr_t target, void *replacement, void 
         return -3;
     }
 
-    int orig_prot = 0;
-    if (mod_make_writable_saved(target, 4, &orig_prot) != 0) {
+    ModProtState prot_state;
+    if (mod_make_writable_saved(target, 4, &prot_state) != 0) {
         munmap(page, (size_t)ps);
         return -5;
     }
@@ -254,7 +309,7 @@ int mod_hook_install_b_ex(ModHook *h, uintptr_t target, void *replacement, void 
     if (orig_out) __atomic_store_n(orig_out, (void *)tr, __ATOMIC_RELEASE);
     __atomic_store_n((uint32_t *)target, branch, __ATOMIC_RELEASE);
     __builtin___clear_cache((char *)target, (char *)(target + 4));
-    int rprot = mod_restore_prot(target, 4, orig_prot);
+    int rprot = mod_restore_saved_prot(&prot_state);
     h->page = page;
     h->tramp = tr;
     h->installed = 1;

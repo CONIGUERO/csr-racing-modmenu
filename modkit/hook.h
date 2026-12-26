@@ -18,7 +18,7 @@ uintptr_t mod_find_libil2cpp_base(void);
 /* 16-byte absolute stub hook (rejects PC-relative instructions in the first
  * 16 bytes). The trampoline page is filled while RW, I-cache flushed, then
  * mprotect'd R-X before the target is patched. The target patch is published
- * word-wise with release ordering, I-cache flushed after the store, and the
+ * word-wise with release ordering, I-cache flushed after the store, and each
  * target page's original protections are restored. On failure, the
  * trampoline mapping is unmapped and h->tramp is cleared. Returns 0 on
  * success; negative on error (-1 bad args, -2 PC-relative, -3 mapping/prot,
@@ -31,7 +31,7 @@ int mod_hook_install_offset(ModHook *h, uint32_t offset, void *replacement);
  * and mprotect'd R-X BEFORE the target is patched. _ex publishes the
  * trampoline pointer into *orig_out with release ordering BEFORE atomically
  * patching the target with a release branch store; the target I-cache is
- * flushed after that store and the target page's original protections are
+ * flushed after that store and each target page's original protections are
  * restored. Another thread calling the target after the patch therefore
  * cannot enter the replacement while the original pointer is still NULL.
  * Any failure after mmap unmaps the page, leaves *orig_out unmodified, and
@@ -48,9 +48,10 @@ int mod_make_writable(uintptr_t addr, size_t len);
 /* Patches count 32-bit words at libil2cpp base+offset without relying on
  * memcpy: out_orig (if non-NULL) is populated with explicit 32-bit atomic
  * loads; trailing words are written first and the first word is published
- * with release ordering; I-cache is flushed after the stores and the target
- * page's original protections are restored. Returns 0 on success; negative on
- * error (-1 base/args, -2 alignment/write-protect failed, -3 restore failed). */
+ * with release ordering; I-cache is flushed after the stores and each target
+ * page's original protection is restored. Returns 0 on success; negative on
+ * error (-1 base/args, -2 alignment/oversized/write-protect failed, -3 restore
+ * failed). */
 int mod_patch_words(uint32_t offset, const uint32_t *words, size_t count, uint32_t *out_orig);
 
 #ifdef __cplusplus
