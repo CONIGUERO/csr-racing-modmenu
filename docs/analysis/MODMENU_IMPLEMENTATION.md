@@ -122,6 +122,55 @@ more issues were fixed:
   not opened over a crew/narrative cutscene screen.
 - added final-screen and XP database log lines for diagnostics.
 
+### v28 fixes (sleek, compact Resource Manager layout)
+
+`modres1.jpg` / `modres2.jpg` showed the Resource Manager using Android's
+default ~48dp button height even after `setMinimumHeight(...)` (the 9-patch
+background's minimum height won), clipping rows at the bottom and cutting off
+half of the third list item. v28 keeps the same game skins/colors/icons but
+restructures sizes and placement:
+
+- **Tabs:** `CARS` / `UPGRADES` are now two equal-width segmented tabs
+  (width 0 + weight 1, 6dp gap, explicit **31dp** height) filling the panel
+  width, with slimmer 10dp/2dp padding and the same 20dp game icons. The dead
+  space on the right of the tab row is gone.
+- **Cars toolbar:** one compact 31dp row holds `GIVE ALL` and `REVOKE ALL`
+  (fixed 92dp width, 3dp side margins), the cyan `CARS x/y owned n` status
+  (weighted 1, centered, single-line) and `PREV` / `NEXT` (fixed 54dp width).
+- **Upgrades toolbar:** removed the redundant `UPGRADES <car>` label (the
+  selected car remains in the header status line); the four global actions
+  (`MAX ALL`, `ZERO ALL`, `ALL CARS MAX`, `ALL CARS ZERO`) now sit in a single
+  row of four equal **31dp** buttons.
+- **Controls moved out of the list card:** `resourceControls` sits directly on
+  the panel (no nested bordered card), leaving a single sleek gradient card
+  (6dp padding) around the scrollable list.
+- **Compact list rows:** both tabs use fixed **28dp** rows with 4dp gaps
+  (32dp pitch): car rows use a 20dp icon, 11.5sp label and a fixed 50x20dp
+  `ADD`/`OWNED` pill; upgrade rows use an 18dp icon, 11.5sp label, compact
+  9sp level pill and fixed **58x26dp** `MAX` / **44x26dp** `0` buttons
+  (6dp gaps).
+- **No clipped rows:** `computeResourceListHeightPx()` sizes the scroll
+  viewport to a whole number of rows (3-6, clamped; **4 rows / 124dp** at
+  1080p) based on screen height while reserving 68dp panel top + 191dp chrome
+  + 8dp bottom margin. The ScrollView also disables overscroll glow.
+- **Footer:** `BACK` / `CLOSE` are now fixed **92x31dp** buttons.
+- **Header:** CSR logo reduced to 60x23dp; title/status styles and carbon
+  header bar unchanged. Total panel height is ~315dp at 1080p, ending ~9dp
+  above the screen bottom instead of overflowing.
+- All button heights are now explicit `LayoutParams` values (helpers
+  `addWrapView` / `addWeightedView` pin 31dp; row buttons pin 26dp), so the
+  9-patch intrinsic minimum can no longer inflate them. Game button skins,
+  colors, text styles, actions, config persistence and native code are
+  untouched.
+
+### v28 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v28.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `fca529d922ffca974b8b5d73958090c2b3590ae6db66b75ff02674a480760c01`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v27 fixes (pressed blue button looked slightly larger than normal)
 
 `modbetter.jpg` showed the pressed state of the action buttons (e.g.

@@ -2054,10 +2054,10 @@
     const/16 v1, 0x11
     invoke-virtual {v0, v1}, Landroid/widget/TextView;->setGravity(I)V
 
-    const/16 v1, 0xe
+    const/16 v1, 0xa
     invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v2
-    const/16 v1, 7
+    const/4 v1, 0x2
     invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v3
     invoke-virtual {v0, v2, v3, v2, v3}, Landroid/view/View;->setPadding(IIII)V
@@ -2179,13 +2179,13 @@
 
     invoke-direct {p0, p1}, Lcom/bossalien/racer01/ModMenu;->makeButton(Ljava/lang/String;)Landroid/widget/Button;
     move-result-object v0
-    const/high16 v1, 0x41280000
+    const/high16 v1, 0x41300000
     invoke-virtual {v0, v1}, Landroid/widget/TextView;->setTextSize(F)V
 
     const/16 v1, 0x8
     invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v1
-    const/4 v2, 0x4
+    const/4 v2, 0x2
     invoke-direct {p0, v2}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v2
     invoke-virtual {v0, v1, v2, v1, v2}, Landroid/view/View;->setPadding(IIII)V
@@ -2222,10 +2222,12 @@
 
     new-instance v0, Landroid/widget/LinearLayout$LayoutParams;
     const/4 v1, 0x0
-    const/4 v2, -0x2
+    const/16 v2, 0x1f
+    invoke-direct {p0, v2}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v2
     invoke-direct {v0, v1, v2, p3}, Landroid/widget/LinearLayout$LayoutParams;-><init>(IIF)V
 
-    const/4 v1, 0x2
+    const/16 v1, 0x3
     invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v1
 
@@ -2233,7 +2235,6 @@
     invoke-virtual {v0, v1, v2, v1, v2}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
 
     invoke-virtual {p1, p2, v0}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
-
     return-void
 .end method
 
@@ -2243,9 +2244,12 @@
 
     new-instance v0, Landroid/widget/LinearLayout$LayoutParams;
     const/4 v1, -0x2
-    invoke-direct {v0, v1, v1}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+    const/16 v3, 0x1f
+    invoke-direct {p0, v3}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v3
+    invoke-direct {v0, v1, v3}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
 
-    const/4 v1, 0x2
+    const/16 v1, 0x3
     invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v1
 
@@ -2253,7 +2257,6 @@
     invoke-virtual {v0, v1, v2, v1, v2}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
 
     invoke-virtual {p1, p2, v0}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
-
     return-void
 .end method
 
@@ -2269,6 +2272,21 @@
     move-result v1
 
     iput v1, v0, Landroid/view/ViewGroup$LayoutParams;->height:I
+    invoke-virtual {p1, v0}, Landroid/view/View;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
+    return-void
+.end method
+
+
+.method private setButtonWidthDp(Landroid/view/View;I)V
+    .locals 2
+
+    invoke-virtual {p1}, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup$LayoutParams;
+    move-result-object v0
+
+    invoke-direct {p0, p2}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+
+    iput v1, v0, Landroid/view/ViewGroup$LayoutParams;->width:I
     invoke-virtual {p1, v0}, Landroid/view/View;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
     return-void
 .end method
@@ -2762,6 +2780,85 @@
 .end method
 
 
+.method private computeResourceListHeightPx()I
+    .locals 5
+
+    iget-object v0, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    if-eqz v0, :fallback
+
+    invoke-virtual {v0}, Landroid/app/Activity;->getResources()Landroid/content/res/Resources;
+    move-result-object v0
+    if-eqz v0, :fallback
+
+    invoke-virtual {v0}, Landroid/content/res/Resources;->getDisplayMetrics()Landroid/util/DisplayMetrics;
+    move-result-object v0
+    if-eqz v0, :fallback
+
+    iget v1, v0, Landroid/util/DisplayMetrics;->heightPixels:I
+
+    # Reserve panel top + chrome + bottom margin: 68 + 191 + 8 = 267dp
+    const/16 v2, 0x44
+    invoke-direct {p0, v2}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v2
+    sub-int/2addr v1, v2
+
+    const/16 v2, 0xbf
+    invoke-direct {p0, v2}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v2
+    sub-int/2addr v1, v2
+
+    const/16 v2, 0x8
+    invoke-direct {p0, v2}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v2
+    sub-int/2addr v1, v2
+
+    # rows = floor((available + 4dp) / 32dp)
+    const/4 v2, 0x4
+    invoke-direct {p0, v2}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v2
+    add-int/2addr v1, v2
+
+    const/16 v2, 0x20
+    invoke-direct {p0, v2}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v2
+    div-int/2addr v1, v2
+
+    # clamp to 3..6 rows
+    const/4 v2, 0x3
+    if-ge v1, v2, :min_ok
+    move v1, v2
+
+    :min_ok
+    const/4 v2, 0x6
+    if-le v1, v2, :max_ok
+    move v1, v2
+
+    :max_ok
+    # height = rows * 32dp - 4dp
+    const/16 v2, 0x20
+    invoke-direct {p0, v2}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v2
+    mul-int/2addr v1, v2
+
+    const/4 v2, 0x4
+    invoke-direct {p0, v2}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v2
+    sub-int/2addr v1, v2
+
+    if-ltz v1, :ok
+    const/4 v1, 0x0
+
+    :ok
+    return v1
+
+    :fallback
+    const/16 v0, 0x7c
+    invoke-direct {p0, v0}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v0
+    return v0
+.end method
+
+
 .method private createResourcePanel()V
     .locals 15
 
@@ -2825,10 +2922,10 @@
     invoke-virtual {v2, v3}, Landroid/widget/ImageView;->setScaleType(Landroid/widget/ImageView$ScaleType;)V
     const/4 v3, 0
     invoke-virtual {v2, v3}, Landroid/view/View;->setClickable(Z)V
-    const/16 v3, 0x44
+    const/16 v3, 0x3c
     invoke-direct {p0, v3}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v3
-    const/16 v4, 0x1a
+    const/16 v4, 0x17
     invoke-direct {p0, v4}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v4
     new-instance v5, Landroid/widget/LinearLayout$LayoutParams;
@@ -2919,10 +3016,14 @@
     const-string v6, "icon_cars"
     invoke-direct {p0, v5, v6}, Lcom/bossalien/racer01/ModMenu;->setButtonIcon(Landroid/widget/Button;Ljava/lang/String;)V
     new-instance v6, Landroid/widget/LinearLayout$LayoutParams;
-    const/4 v7, -2
-    invoke-direct {v6, v7, v7}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
     const/4 v7, 0
-    const/4 v8, 4
+    const/16 v8, 0x1f
+    invoke-direct {p0, v8}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v8
+    const/high16 v9, 0x3f800000
+    invoke-direct {v6, v7, v8, v9}, Landroid/widget/LinearLayout$LayoutParams;-><init>(IIF)V
+    const/4 v7, 0
+    const/4 v8, 6
     invoke-direct {p0, v8}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v8
     invoke-virtual {v6, v7, v7, v8, v7}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
@@ -2936,16 +3037,10 @@
     const-string v6, "icon_upgrades"
     invoke-direct {p0, v5, v6}, Lcom/bossalien/racer01/ModMenu;->setButtonIcon(Landroid/widget/Button;Ljava/lang/String;)V
     new-instance v6, Landroid/widget/LinearLayout$LayoutParams;
-    const/4 v7, -2
-    invoke-direct {v6, v7, v7}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
-    invoke-virtual {v1, v5, v6}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
-
-    new-instance v5, Landroid/view/View;
-    iget-object v6, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
-    invoke-direct {v5, v6}, Landroid/view/View;-><init>(Landroid/content/Context;)V
-    new-instance v6, Landroid/widget/LinearLayout$LayoutParams;
     const/4 v7, 0
-    const/4 v8, 1
+    const/16 v8, 0x1f
+    invoke-direct {p0, v8}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v8
     const/high16 v9, 0x3f800000
     invoke-direct {v6, v7, v8, v9}, Landroid/widget/LinearLayout$LayoutParams;-><init>(IIF)V
     invoke-virtual {v1, v5, v6}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
@@ -2964,7 +3059,29 @@
     invoke-direct {v2, v3, v4}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
     invoke-virtual {v0, v1, v2}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
-    # Content pane card
+    # Controls toolbar sits directly on the panel (no nested card around it)
+    new-instance v2, Landroid/widget/LinearLayout;
+    iget-object v3, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
+    invoke-direct {v2, v3}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+    const/4 v3, 1
+    invoke-virtual {v2, v3}, Landroid/widget/LinearLayout;->setOrientation(I)V
+    iput-object v2, p0, Lcom/bossalien/racer01/ModMenu;->resourceControls:Landroid/widget/LinearLayout;
+
+    new-instance v3, Landroid/widget/LinearLayout$LayoutParams;
+    const/4 v4, -1
+    const/4 v5, -2
+    invoke-direct {v3, v4, v5}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+    const/4 v4, 0
+    const/4 v5, 4
+    invoke-direct {p0, v5}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v5
+    const/4 v6, 2
+    invoke-direct {p0, v6}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v6
+    invoke-virtual {v3, v6, v5, v6, v4}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
+    invoke-virtual {v0, v2, v3}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    # List card
     new-instance v1, Landroid/widget/LinearLayout;
     iget-object v2, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
     invoke-direct {v1, v2}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
@@ -2977,30 +3094,24 @@
     invoke-direct {p0, v2, v3, v4, v5}, Lcom/bossalien/racer01/ModMenu;->makeGradientBg(IIII)Landroid/graphics/drawable/GradientDrawable;
     move-result-object v2
     invoke-virtual {v1, v2}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
-    const/16 v2, 8
+    const/16 v2, 6
     invoke-direct {p0, v2}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v2
     invoke-virtual {v1, v2, v2, v2, v2}, Landroid/view/View;->setPadding(IIII)V
-
-    new-instance v2, Landroid/widget/LinearLayout;
-    iget-object v3, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
-    invoke-direct {v2, v3}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
-    const/4 v3, 1
-    invoke-virtual {v2, v3}, Landroid/widget/LinearLayout;->setOrientation(I)V
-    iput-object v2, p0, Lcom/bossalien/racer01/ModMenu;->resourceControls:Landroid/widget/LinearLayout;
-    invoke-virtual {v1, v2}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
 
     new-instance v2, Landroid/widget/ScrollView;
     iget-object v3, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
     invoke-direct {v2, v3}, Landroid/widget/ScrollView;-><init>(Landroid/content/Context;)V
     const/4 v3, 0
     invoke-virtual {v2, v3}, Landroid/view/View;->setVerticalScrollBarEnabled(Z)V
+    const/4 v3, 2
+    invoke-virtual {v2, v3}, Landroid/view/View;->setOverScrollMode(I)V
     iput-object v2, p0, Lcom/bossalien/racer01/ModMenu;->resourceScroll:Landroid/widget/ScrollView;
+
+    invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->computeResourceListHeightPx()I
+    move-result v4
     new-instance v5, Landroid/widget/LinearLayout$LayoutParams;
     const/4 v3, -1
-    const/16 v4, 0x58
-    invoke-direct {p0, v4}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
-    move-result v4
     invoke-direct {v5, v3, v4}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
     invoke-virtual {v1, v2, v5}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
@@ -3022,10 +3133,8 @@
     const/4 v4, -2
     invoke-direct {v2, v3, v4}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
     const/4 v3, 0
-    const/4 v4, 2
-    invoke-direct {p0, v4}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
-    move-result v4
-    invoke-virtual {v2, v3, v4, v3, v3}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
+    const/4 v4, 0
+    invoke-virtual {v2, v3, v3, v3, v4}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
     invoke-virtual {v0, v1, v2}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
     # Bottom bar: BACK ... CLOSE
@@ -3043,6 +3152,8 @@
     iput-object v5, p0, Lcom/bossalien/racer01/ModMenu;->btnResBack:Landroid/widget/Button;
     invoke-virtual {v5, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
     invoke-direct {p0, v1, v5}, Lcom/bossalien/racer01/ModMenu;->addWrapView(Landroid/view/ViewGroup;Landroid/view/View;)V
+    const/16 v6, 0x5c
+    invoke-direct {p0, v5, v6}, Lcom/bossalien/racer01/ModMenu;->setButtonWidthDp(Landroid/view/View;I)V
 
     new-instance v5, Landroid/view/View;
     iget-object v6, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
@@ -3060,13 +3171,15 @@
     iput-object v5, p0, Lcom/bossalien/racer01/ModMenu;->btnResClose:Landroid/widget/Button;
     invoke-virtual {v5, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
     invoke-direct {p0, v1, v5}, Lcom/bossalien/racer01/ModMenu;->addWrapView(Landroid/view/ViewGroup;Landroid/view/View;)V
+    const/16 v6, 0x5c
+    invoke-direct {p0, v5, v6}, Lcom/bossalien/racer01/ModMenu;->setButtonWidthDp(Landroid/view/View;I)V
 
     new-instance v2, Landroid/widget/LinearLayout$LayoutParams;
     const/4 v3, -1
     const/4 v4, -2
     invoke-direct {v2, v3, v4}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
     const/4 v3, 0
-    const/4 v4, 2
+    const/4 v4, 5
     invoke-direct {p0, v4}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v4
     invoke-virtual {v2, v3, v4, v3, v3}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
@@ -3856,6 +3969,8 @@
     invoke-virtual {v8, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
     invoke-direct {p0, v8}, Lcom/bossalien/racer01/ModMenu;->stylePrimaryButton(Landroid/widget/Button;)V
     invoke-direct {p0, v6, v8}, Lcom/bossalien/racer01/ModMenu;->addWrapView(Landroid/view/ViewGroup;Landroid/view/View;)V
+    const/16 v9, 0x5c
+    invoke-direct {p0, v8, v9}, Lcom/bossalien/racer01/ModMenu;->setButtonWidthDp(Landroid/view/View;I)V
 
     const-string v7, "REVOKE ALL"
     invoke-direct {p0, v7}, Lcom/bossalien/racer01/ModMenu;->makeSmallButton(Ljava/lang/String;)Landroid/widget/Button;
@@ -3867,6 +3982,8 @@
     invoke-virtual {v8, v9}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
     invoke-virtual {v8, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
     invoke-direct {p0, v6, v8}, Lcom/bossalien/racer01/ModMenu;->addWrapView(Landroid/view/ViewGroup;Landroid/view/View;)V
+    const/16 v9, 0x5c
+    invoke-direct {p0, v8, v9}, Lcom/bossalien/racer01/ModMenu;->setButtonWidthDp(Landroid/view/View;I)V
 
     const/4 v8, 0
     if-lez v3, :page_num_ready
@@ -3901,6 +4018,8 @@
     invoke-direct {p0, v9}, Lcom/bossalien/racer01/ModMenu;->applyGameTypeface(Landroid/widget/TextView;)V
     const/16 v10, 0x11
     invoke-virtual {v9, v10}, Landroid/widget/TextView;->setGravity(I)V
+    const/4 v10, 1
+    invoke-virtual {v9, v10}, Landroid/widget/TextView;->setSingleLine(Z)V
 
     const/4 v10, 0
     const/16 v11, 0x6
@@ -3921,6 +4040,8 @@
     invoke-virtual {v8, v9}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
     invoke-virtual {v8, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
     invoke-direct {p0, v6, v8}, Lcom/bossalien/racer01/ModMenu;->addWrapView(Landroid/view/ViewGroup;Landroid/view/View;)V
+    const/16 v9, 0x36
+    invoke-direct {p0, v8, v9}, Lcom/bossalien/racer01/ModMenu;->setButtonWidthDp(Landroid/view/View;I)V
 
     const-string v7, "NEXT"
     invoke-direct {p0, v7}, Lcom/bossalien/racer01/ModMenu;->makeSmallButton(Ljava/lang/String;)Landroid/widget/Button;
@@ -3932,6 +4053,8 @@
     invoke-virtual {v8, v9}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
     invoke-virtual {v8, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
     invoke-direct {p0, v6, v8}, Lcom/bossalien/racer01/ModMenu;->addWrapView(Landroid/view/ViewGroup;Landroid/view/View;)V
+    const/16 v9, 0x36
+    invoke-direct {p0, v8, v9}, Lcom/bossalien/racer01/ModMenu;->setButtonWidthDp(Landroid/view/View;I)V
 
     new-instance v7, Landroid/widget/LinearLayout$LayoutParams;
     const/4 v8, -1
@@ -4015,7 +4138,7 @@
     const/16 v9, 0xa
     invoke-direct {p0, v9}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v9
-    const/4 v13, 6
+    const/4 v13, 4
     invoke-direct {p0, v13}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v13
     invoke-virtual {v12, v9, v13, v9, v13}, Landroid/view/View;->setPadding(IIII)V
@@ -4028,7 +4151,7 @@
     invoke-virtual {v12, v9}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
 
     const-string v13, "icon_cars"
-    const/16 v14, 0x16
+    const/16 v14, 0x14
     invoke-direct {p0, v13, v14}, Lcom/bossalien/racer01/ModMenu;->makeAssetIcon(Ljava/lang/String;I)Landroid/widget/ImageView;
     move-result-object v13
     invoke-virtual {v12, v13}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
@@ -4039,7 +4162,7 @@
     invoke-virtual {v13, v11}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
     const v14, -854536
     invoke-virtual {v13, v14}, Landroid/widget/TextView;->setTextColor(I)V
-    const/high16 v14, 0x41400000
+    const/high16 v14, 0x41380000
     invoke-virtual {v13, v14}, Landroid/widget/TextView;->setTextSize(F)V
     invoke-direct {p0, v13}, Lcom/bossalien/racer01/ModMenu;->applyGameTypeface(Landroid/widget/TextView;)V
 
@@ -4078,10 +4201,10 @@
     invoke-direct {p0, v6, v5, v9}, Lcom/bossalien/racer01/ModMenu;->makeRoundBgR(III)Landroid/graphics/drawable/GradientDrawable;
     move-result-object v6
     invoke-virtual {v14, v6}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
-    const/16 v9, 0x8
+    const/16 v9, 0x6
     invoke-direct {p0, v9}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v9
-    const/4 v11, 0x2
+    const/4 v11, 1
     invoke-direct {p0, v11}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v11
     invoke-virtual {v14, v9, v11, v9, v11}, Landroid/view/View;->setPadding(IIII)V
@@ -4096,23 +4219,25 @@
     invoke-virtual {v12, v13, v9}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
     new-instance v9, Landroid/widget/LinearLayout$LayoutParams;
-    const/4 v6, -2
-    invoke-direct {v9, v6, v6}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
-    const/16 v6, 0x10
-    iput v6, v9, Landroid/widget/LinearLayout$LayoutParams;->gravity:I
-    const/16 v6, 0x8
+    const/16 v6, 0x32
     invoke-direct {p0, v6}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v6
-    const/4 v10, 0
-    invoke-virtual {v9, v6, v10, v10, v10}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
+    const/16 v5, 0x14
+    invoke-direct {p0, v5}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v5
+    invoke-direct {v9, v6, v5}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+    const/16 v6, 0x10
+    iput v6, v9, Landroid/widget/LinearLayout$LayoutParams;->gravity:I
     invoke-virtual {v12, v14, v9}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
     new-instance v9, Landroid/widget/LinearLayout$LayoutParams;
     const/4 v6, -1
-    const/4 v10, -2
+    const/16 v10, 0x1c
+    invoke-direct {p0, v10}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v10
     invoke-direct {v9, v6, v10}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
     const/4 v6, 0
-    const/4 v10, 3
+    const/4 v10, 4
     invoke-direct {p0, v10}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v10
     invoke-virtual {v9, v6, v6, v6, v10}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
@@ -4172,48 +4297,6 @@
     const/4 v3, 1
     invoke-direct {p0, v2, v3}, Lcom/bossalien/racer01/ModMenu;->styleTabButton(Landroid/widget/Button;Z)V
 
-    invoke-static {}, Lcom/bossalien/racer01/ModMenu;->callNativeGetSelectedCarName()Ljava/lang/String;
-    move-result-object v2
-    if-nez v2, :sel_ok
-
-    const-string v2, "Unknown"
-
-    :sel_ok
-    new-instance v3, Landroid/widget/TextView;
-    iget-object v4, p0, Lcom/bossalien/racer01/ModMenu;->activity:Landroid/app/Activity;
-    invoke-direct {v3, v4}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
-
-    new-instance v4, Ljava/lang/StringBuilder;
-    invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
-    const-string v5, "UPGRADES   "
-    invoke-virtual {v4, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-    invoke-virtual {v4, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-    invoke-virtual {v4}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
-    move-result-object v4
-
-    invoke-virtual {v3, v4}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
-    const v4, -10495745
-    invoke-virtual {v3, v4}, Landroid/widget/TextView;->setTextColor(I)V
-    const/high16 v4, 0x41300000
-    invoke-virtual {v3, v4}, Landroid/widget/TextView;->setTextSize(F)V
-    invoke-direct {p0, v3}, Lcom/bossalien/racer01/ModMenu;->applyGameTypeface(Landroid/widget/TextView;)V
-    const/4 v4, 0
-    const/16 v5, 0x2
-    invoke-direct {p0, v5}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
-    move-result v5
-    invoke-virtual {v3, v4, v4, v4, v5}, Landroid/view/View;->setPadding(IIII)V
-
-    new-instance v5, Landroid/widget/LinearLayout$LayoutParams;
-    const/4 v6, -1
-    const/4 v7, -2
-    invoke-direct {v5, v6, v7}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
-    const/4 v6, 0
-    const/4 v7, 4
-    invoke-direct {p0, v7}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
-    move-result v7
-    invoke-virtual {v5, v6, v6, v6, v7}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
-    invoke-virtual {v0, v3, v5}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
-
     invoke-direct {p0}, Lcom/bossalien/racer01/ModMenu;->makeRow()Landroid/widget/LinearLayout;
     move-result-object v3
 
@@ -4272,7 +4355,7 @@
     const/4 v6, -2
     invoke-direct {v4, v5, v6}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
     const/4 v5, 0
-    const/4 v6, 5
+    const/4 v6, 4
     invoke-direct {p0, v6}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v6
     invoke-virtual {v4, v5, v5, v5, v6}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
@@ -4325,7 +4408,7 @@
     const/16 v11, 0xa
     invoke-direct {p0, v11}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v11
-    const/4 v12, 5
+    const/4 v12, 1
     invoke-direct {p0, v12}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v12
     invoke-virtual {v10, v11, v12, v11, v12}, Landroid/view/View;->setPadding(IIII)V
@@ -4340,7 +4423,7 @@
     aget-object v11, v11, v7
 
     :upg_icon_load
-    const/16 v12, 0x1c
+    const/16 v12, 0x12
     invoke-direct {p0, v11, v12}, Lcom/bossalien/racer01/ModMenu;->makeAssetIcon(Ljava/lang/String;I)Landroid/widget/ImageView;
     move-result-object v11
     invoke-virtual {v10, v11}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
@@ -4351,7 +4434,7 @@
     invoke-virtual {v11, v8}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
     const v12, -854536
     invoke-virtual {v11, v12}, Landroid/widget/TextView;->setTextColor(I)V
-    const/high16 v12, 0x41400000
+    const/high16 v12, 0x41380000
     invoke-virtual {v11, v12}, Landroid/widget/TextView;->setTextSize(F)V
     invoke-direct {p0, v11}, Lcom/bossalien/racer01/ModMenu;->applyGameTypeface(Landroid/widget/TextView;)V
 
@@ -4380,7 +4463,7 @@
     invoke-virtual {v11, v12}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
     const v12, -7346433
     invoke-virtual {v11, v12}, Landroid/widget/TextView;->setTextColor(I)V
-    const/high16 v12, 0x41200000
+    const/high16 v12, 0x41100000
     invoke-virtual {v11, v12}, Landroid/widget/TextView;->setTextSize(F)V
     invoke-direct {p0, v11}, Lcom/bossalien/racer01/ModMenu;->applyGameTypeface(Landroid/widget/TextView;)V
     const v12, -15455174
@@ -4389,10 +4472,10 @@
     invoke-direct {p0, v12, v13, v14}, Lcom/bossalien/racer01/ModMenu;->makeRoundBgR(III)Landroid/graphics/drawable/GradientDrawable;
     move-result-object v12
     invoke-virtual {v11, v12}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
-    const/16 v12, 0x8
+    const/16 v12, 0x6
     invoke-direct {p0, v12}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v12
-    const/4 v13, 0x2
+    const/4 v13, 1
     invoke-direct {p0, v13}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v13
     invoke-virtual {v11, v12, v13, v12, v13}, Landroid/view/View;->setPadding(IIII)V
@@ -4402,6 +4485,11 @@
     invoke-direct {v12, v13, v13}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
     const/16 v13, 0x10
     iput v13, v12, Landroid/widget/LinearLayout$LayoutParams;->gravity:I
+    const/4 v13, 0
+    const/16 v14, 0x4
+    invoke-direct {p0, v14}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v14
+    invoke-virtual {v12, v13, v13, v14, v13}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
     invoke-virtual {v10, v11, v12}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
     const-string v11, "MAX"
@@ -4415,7 +4503,20 @@
     invoke-virtual {v12, v13}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
     invoke-virtual {v12, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
     invoke-direct {p0, v12}, Lcom/bossalien/racer01/ModMenu;->stylePrimaryButton(Landroid/widget/Button;)V
-    invoke-direct {p0, v10, v12}, Lcom/bossalien/racer01/ModMenu;->addWrapView(Landroid/view/ViewGroup;Landroid/view/View;)V
+    new-instance v13, Landroid/widget/LinearLayout$LayoutParams;
+    const/16 v11, 0x3a
+    invoke-direct {p0, v11}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v11
+    const/16 v14, 0x1a
+    invoke-direct {p0, v14}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v14
+    invoke-direct {v13, v11, v14}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+    const/4 v11, 0
+    const/4 v14, 6
+    invoke-direct {p0, v14}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v14
+    invoke-virtual {v13, v14, v11, v11, v11}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
+    invoke-virtual {v10, v12, v13}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
     const-string v11, "0"
     invoke-direct {p0, v11}, Lcom/bossalien/racer01/ModMenu;->makeSmallButton(Ljava/lang/String;)Landroid/widget/Button;
@@ -4428,9 +4529,33 @@
     move-result-object v13
     invoke-virtual {v12, v13}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
     invoke-virtual {v12, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
-    invoke-direct {p0, v10, v12}, Lcom/bossalien/racer01/ModMenu;->addWrapView(Landroid/view/ViewGroup;Landroid/view/View;)V
+    new-instance v13, Landroid/widget/LinearLayout$LayoutParams;
+    const/16 v11, 0x2c
+    invoke-direct {p0, v11}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v11
+    const/16 v14, 0x1a
+    invoke-direct {p0, v14}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v14
+    invoke-direct {v13, v11, v14}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+    const/4 v11, 0
+    const/4 v14, 6
+    invoke-direct {p0, v14}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v14
+    invoke-virtual {v13, v14, v11, v11, v11}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
+    invoke-virtual {v10, v12, v13}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
-    invoke-direct {p0, v1, v10}, Lcom/bossalien/racer01/ModMenu;->addFullWidthView(Landroid/view/ViewGroup;Landroid/view/View;)V
+    new-instance v13, Landroid/widget/LinearLayout$LayoutParams;
+    const/4 v11, -1
+    const/16 v14, 0x1c
+    invoke-direct {p0, v14}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v14
+    invoke-direct {v13, v11, v14}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+    const/4 v11, 0
+    const/4 v14, 4
+    invoke-direct {p0, v14}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v14
+    invoke-virtual {v13, v11, v11, v11, v14}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
+    invoke-virtual {v1, v10, v13}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
     add-int/lit8 v7, v7, 0x1
     goto :upg_loop
