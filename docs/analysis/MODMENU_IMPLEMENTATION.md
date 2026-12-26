@@ -122,6 +122,30 @@ more issues were fixed:
   not opened over a crew/narrative cutscene screen.
 - added final-screen and XP database log lines for diagnostics.
 
+### v27 fixes (pressed blue button looked slightly larger than normal)
+
+`modbetter.jpg` showed the pressed state of the action buttons (e.g.
+`INSTANT PROGRESS`) appearing a few pixels taller/wider than the glowing
+normal state. The blue normal tile is 48x80 with the solid body occupying
+(9,9)-(38,68) (30x60) surrounded by ~9px of glow; the raw pressed slice was
+34x72 with its solid body (2,5)-(31,64) (30x60) almost edge-to-edge. Stretched
+into the same view bounds, the pressed solid body became W-4 x H-12 while the
+normal body was W-18 x H-19 (~14px wider, ~7px taller).
+
+v27 pads the extracted `btn_blue_pressed` tile onto a transparent 48x80 canvas
+at offset (7,4), so both states share the same 30x60 solid body at
+(9,9)-(38,68). Its 9-patch chunk is updated to match the new canvas:
+xDivs `[22,26]` (same as normal) and yDivs `[13,67]`. Pressed and normal blue
+buttons now render at the same visual size.
+
+### v27 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v27.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `3f1d6d41650119c20d11ed788f441196e5d7faf0a2fb98296841aa04b76bbd3c`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v26 fixes (match config-menu button sizes; no more fat/skinny actions)
 
 `modfinally.jpg` showed v25's 9-patch skins rendering correctly, but the

@@ -253,10 +253,15 @@ def main() -> None:
     assets["btn_blue_normal"] = _button9(
         (109, 260, 131, 340), (423, 134, 427, 214)
     )
-    # cyan flat (Confirm dialog pressed button)
-    assets["btn_blue_pressed"] = _button9(
-        (50, 135, 65, 207), (438, 138, 442, 210)
-    )
+    # cyan flat (Confirm dialog pressed button).  The raw pressed slice is
+    # 34x72 with its body almost edge-to-edge, while the normal glowing slice
+    # is 48x80 with ~9px of glow padding around the body.  Drawing both into
+    # the same view bounds made the pressed state visibly larger, so pad the
+    # flat tile onto the same 48x80 canvas (offset 7,4) to keep the solid
+    # button body identical between normal and pressed states.
+    flat = _button9((50, 135, 65, 207), (438, 138, 442, 210))
+    assets["btn_blue_pressed"] = Image.new("RGBA", (48, 80), (0, 0, 0, 0))
+    assets["btn_blue_pressed"].alpha_composite(flat, (7, 4))
     assets["bar_frame"] = _crop(textures["Bar_Frame"], (0, 0, 176, 44))
     assets["energy_bar"] = _crop(textures["Bar_Energy"], (0, 0, 172, 40))
 
