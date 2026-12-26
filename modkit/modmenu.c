@@ -160,6 +160,55 @@ static void apply_flag_patches(void) {
 /* ------------------------------------------------------------------ */
 /* Resource Manager state and main-thread command queue                */
 /* ------------------------------------------------------------------ */
+/* Return codes shared by Resource Manager actions and the async command
+ * dispatcher. Action codes are passed through by rm_dispatch_sync() and
+ * nativeInstantProgress() to ModMenu.smali; dispatch/infrastructure codes
+ * must never collide with them.
+ *
+ * Values checked by ModMenu.smali:
+ *   nativeInstantProgress() == 0             -> "win awarded"
+ *   nativeInstantProgress() == -1            -> "select an event..."
+ *   nativeInstantProgress() == -4            -> "finish current screen/cutscene"
+ *   callNativeInstantProgress() catch (Throwable) -> -10
+ * Any other non-zero value falls through to the generic "event data
+ * unavailable" status message, while success checks only test for zero.
+ *
+ * Action results (unchanged; also returned for direct/queued execution):
+ *   RM_RC_OK                   0  success
+ *   RM_RC_ACTION_INVALID      -1  bad index/type, unknown op, or no selected
+ *                                 event (instant progress)
+ *   RM_RC_ACTION_NO_PROFILE   -2  no active profile / player data
+ *   RM_RC_ACTION_NO_TARGET    -3  no owned/selected car, or RaceEventInfo /
+ *                                 synthetic results allocation missing
+ *   RM_RC_ACTION_BLOCKED      -4  instant progress: not on main map or a
+ *                                 cutscene/screen is active; set upgrade:
+ *                                 upgrade status write failed
+ *
+ * Dispatcher/infrastructure results (all distinct from action results):
+ *   RM_RC_DISPATCH_NOT_READY       -10  Unity deltaTime hook not installed /
+ *                                       native initialization not ready
+ *   RM_RC_DISPATCH_INIT_FAILED     -11  monotonic condition variable could
+ *                                       not be initialized
+ *   RM_RC_DISPATCH_NO_SLOTS        -12  all command slots busy
+ *   RM_RC_DISPATCH_TIMEOUT_QUEUED  -13  command never started before deadline
+ *   RM_RC_DISPATCH_TIMEOUT_RUNNING -14  command started but did not finish
+ *                                       before deadline (slot abandoned)
+ *   RM_RC_DISPATCH_CLOCK_FAILED    -15  clock_gettime(CLOCK_MONOTONIC) failed
+ */
+enum {
+    RM_RC_OK = 0,
+    RM_RC_ACTION_INVALID = -1,
+    RM_RC_ACTION_NO_PROFILE = -2,
+    RM_RC_ACTION_NO_TARGET = -3,
+    RM_RC_ACTION_BLOCKED = -4,
+    RM_RC_DISPATCH_NOT_READY = -10,
+    RM_RC_DISPATCH_INIT_FAILED = -11,
+    RM_RC_DISPATCH_NO_SLOTS = -12,
+    RM_RC_DISPATCH_TIMEOUT_QUEUED = -13,
+    RM_RC_DISPATCH_TIMEOUT_RUNNING = -14,
+    RM_RC_DISPATCH_CLOCK_FAILED = -15
+};
+
 #define RM_MAX_CARS 512
 #define RM_UPGRADE_COUNT 7
 
@@ -208,7 +257,14 @@ typedef struct {
 
 static Cmd g_cmds[CMD_SLOTS];
 static pthread_mutex_t g_cmd_mu = PTHREAD_MUTEX_INITIALIZER;
-static pthread_cond_t g_cmd_cv = PTHREAD_COND_INITIALIZER;
+/* Initialized exactly once through ensure_cmd_cv() before any wait or
+ * broadcast, with CLOCK_MONOTONIC so timedwait deadlines are immune to wall
+ * clock changes. Deliberately not statically initialized: every access must go
+ * through ensure_cmd_cv() so the configured clock and the wait deadline clock
+ * cannot disagree. */
+static pthread_cond_t g_cmd_cv;
+static pthread_once_t g_cmd_cv_once = PTHREAD_ONCE_INIT;
+static int g_cmd_cv_ready = 0;
 static volatile int g_has_pending = 0;
 static volatile int g_unity_tid = 0;
 static __thread int tl_is_unity = 0;
@@ -216,6 +272,31 @@ static __thread int tl_in_drain = 0;
 
 static int current_tid(void) {
     return (int)syscall(__NR_gettid);
+}
+
+static void cmd_cv_init_once(void) {
+    pthread_condattr_t attr;
+    int rc = pthread_condattr_init(&attr);
+    if (rc == 0) {
+        rc = pthread_condattr_setclock(&attr, CLOCK_MONOTONIC);
+        if (rc == 0)
+            rc = pthread_cond_init(&g_cmd_cv, &attr);
+        pthread_condattr_destroy(&attr);
+    }
+    if (rc == 0) {
+        __atomic_store_n(&g_cmd_cv_ready, 1, __ATOMIC_RELEASE);
+    } else {
+        __atomic_store_n(&g_cmd_cv_ready, 0, __ATOMIC_RELEASE);
+        LOGE("cmd condvar init (CLOCK_MONOTONIC) failed rc=%d; dispatch disabled", rc);
+    }
+}
+
+/* Safe to call from both drain_commands (broadcast) and rm_dispatch_sync
+ * (timedwait): pthread_once publishes either the initialized monotonic condvar
+ * or the failure flag before either path touches g_cmd_cv. */
+static int ensure_cmd_cv(void) {
+    pthread_once(&g_cmd_cv_once, cmd_cv_init_once);
+    return __atomic_load_n(&g_cmd_cv_ready, __ATOMIC_ACQUIRE) != 0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -680,13 +761,13 @@ static int rm_refresh_cars_action(void) {
 static int rm_give_car_action(int idx) {
     if (!g_cars_built && g_car_count <= 0)
         rm_build_car_cache();
-    if (idx < 0 || idx >= g_car_count) return -1;
+    if (idx < 0 || idx >= g_car_count) return RM_RC_ACTION_INVALID;
     void *key = g_cars[idx].key_ptr;
-    if (!key) return -1;
+    if (!key) return RM_RC_ACTION_INVALID;
     void *profile = rm_get_profile();
-    if (!profile) return -2;
+    if (!profile) return RM_RC_ACTION_NO_PROFILE;
     void *pd = *(void **)((char *)profile + 0x18);
-    if (!pd) return -2;
+    if (!pd) return RM_RC_ACTION_NO_PROFILE;
 
     if (!rm_owns_key(pd, key)) {
         typedef void (*GiveCarFn)(void *, void *, int, int, void *);
@@ -708,13 +789,13 @@ static int rm_give_car_action(int idx) {
 static int rm_revoke_car_action(int idx) {
     if (!g_cars_built && g_car_count <= 0)
         rm_build_car_cache();
-    if (idx < 0 || idx >= g_car_count) return -1;
+    if (idx < 0 || idx >= g_car_count) return RM_RC_ACTION_INVALID;
     void *key = g_cars[idx].key_ptr;
-    if (!key) return -1;
+    if (!key) return RM_RC_ACTION_INVALID;
     void *profile = rm_get_profile();
-    if (!profile) return -2;
+    if (!profile) return RM_RC_ACTION_NO_PROFILE;
     void *pd = *(void **)((char *)profile + 0x18);
-    if (!pd) return -2;
+    if (!pd) return RM_RC_ACTION_NO_PROFILE;
 
     void *cars = *(void **)((char *)pd + 0x2a8);
     rm_list_remove_key(cars, key, 0x10);
@@ -754,9 +835,9 @@ static int rm_give_all_cars_action(void) {
     if (!g_cars_built && g_car_count <= 0)
         rm_build_car_cache();
     void *profile = rm_get_profile();
-    if (!profile) return -2;
+    if (!profile) return RM_RC_ACTION_NO_PROFILE;
     void *pd = *(void **)((char *)profile + 0x18);
-    if (!pd) return -2;
+    if (!pd) return RM_RC_ACTION_NO_PROFILE;
     int gave = 0;
     for (int i = 0; i < g_car_count; i++) {
         void *key = g_cars[i].key_ptr;
@@ -798,9 +879,9 @@ static int rm_give_all_cars_action(void) {
 
 static int rm_revoke_all_cars_action(void) {
     void *profile = rm_get_profile();
-    if (!profile) return -2;
+    if (!profile) return RM_RC_ACTION_NO_PROFILE;
     void *pd = *(void **)((char *)profile + 0x18);
-    if (!pd) return -2;
+    if (!pd) return RM_RC_ACTION_NO_PROFILE;
     void *cars = *(void **)((char *)pd + 0x2a8);
     rm_list_clear(cars);
     void *newcars = *(void **)((char *)pd + 0x2b8);
@@ -815,13 +896,13 @@ static int rm_revoke_all_cars_action(void) {
 }
 
 static int rm_set_upgrade_level_action(int type, int level) {
-    if (type < 0 || type >= RM_UPGRADE_COUNT) return -1;
+    if (type < 0 || type >= RM_UPGRADE_COUNT) return RM_RC_ACTION_INVALID;
     int lvl = rm_clamp5(level);
     void *profile = rm_get_profile();
-    if (!profile) return -2;
+    if (!profile) return RM_RC_ACTION_NO_PROFILE;
     void *car = rm_get_selected_owned_car(profile);
-    if (!car) return -3;
-    if (!rm_set_status_level(car, type, lvl, lvl)) return -4;
+    if (!car) return RM_RC_ACTION_NO_TARGET;
+    if (!rm_set_status_level(car, type, lvl, lvl)) return RM_RC_ACTION_BLOCKED;
     rm_refresh_current_physics();
     rm_request_car_select_refresh();
     rm_request_save();
@@ -832,9 +913,9 @@ static int rm_set_upgrade_level_action(int type, int level) {
 static int rm_apply_all_upgrades_action(int level) {
     int lvl = rm_clamp5(level);
     void *profile = rm_get_profile();
-    if (!profile) return -2;
+    if (!profile) return RM_RC_ACTION_NO_PROFILE;
     void *car = rm_get_selected_owned_car(profile);
-    if (!car) return -3;
+    if (!car) return RM_RC_ACTION_NO_TARGET;
     rm_set_all_statuses_for_car(car, lvl, lvl);
     rm_refresh_current_physics();
     rm_request_car_select_refresh();
@@ -846,9 +927,9 @@ static int rm_apply_all_upgrades_action(int level) {
 static int rm_apply_all_cars_upgrades_action(int level) {
     int lvl = rm_clamp5(level);
     void *profile = rm_get_profile();
-    if (!profile) return -2;
+    if (!profile) return RM_RC_ACTION_NO_PROFILE;
     void *pd = *(void **)((char *)profile + 0x18);
-    if (!pd) return -2;
+    if (!pd) return RM_RC_ACTION_NO_PROFILE;
     void *list = *(void **)((char *)pd + 0x2a8);
     int n = il2_list_size(list);
     void **items = il2_list_items(list);
@@ -929,23 +1010,23 @@ static int instant_progress_action(void) {
          __atomic_load_n(&g_instant_map_active, __ATOMIC_ACQUIRE));
     int map_ok = (active_id == 2) ||
                  __atomic_load_n(&g_instant_map_active, __ATOMIC_ACQUIRE);
-    if (!map || !map_ok) return -4;
-    if (!event) return -1;
+    if (!map || !map_ok) return RM_RC_ACTION_BLOCKED;
+    if (!event) return RM_RC_ACTION_INVALID;
 
     void *profile = rm_get_profile();
-    if (!profile) return -2;
+    if (!profile) return RM_RC_ACTION_NO_PROFILE;
     void *pd = *(void **)((char *)profile + 0x18);
-    if (!pd) return -2;
+    if (!pd) return RM_RC_ACTION_NO_PROFILE;
 
     /* Ensure RaceEventInfo.Instance exists and bind the selected event the
      * same way the normal OnConfirmedEventStart/race-start path does. */
     ((void (*)(void *, uint64_t))il2_fn(0x8a4e08u))(NULL, 0);
     void *rei_cls = il2_class_from_cell(0x1895f80u);
-    if (!rei_cls) { LOGE("instant progress: RaceEventInfo class null"); return -3; }
+    if (!rei_cls) { LOGE("instant progress: RaceEventInfo class null"); return RM_RC_ACTION_NO_TARGET; }
     void *rei_statics = *(void **)((char *)rei_cls + 0xa0);
-    if (!rei_statics) { LOGE("instant progress: RaceEventInfo statics null"); return -3; }
+    if (!rei_statics) { LOGE("instant progress: RaceEventInfo statics null"); return RM_RC_ACTION_NO_TARGET; }
     void *rei = *(void **)rei_statics;
-    if (!rei) { LOGE("instant progress: RaceEventInfo instance null"); return -3; }
+    if (!rei) { LOGE("instant progress: RaceEventInfo instance null"); return RM_RC_ACTION_NO_TARGET; }
     ((void (*)(void *, void *))il2_fn(0x8a5cecu))(rei, event);
 
     /* Build synthetic win/loss RaceResultsData like the game's own
@@ -954,7 +1035,7 @@ static int instant_progress_action(void) {
     void *them = il2_new_object(0x186cd60u);
     if (!you || !them) {
         LOGE("instant progress: RaceResultsData alloc failed you=%p them=%p", you, them);
-        return -3;
+        return RM_RC_ACTION_NO_TARGET;
     }
 
     char *ev = (char *)event;
@@ -1189,7 +1270,7 @@ static void exec_cmd(Cmd *c) {
             c->rc = 0;
             break;
         default:
-            c->rc = -1;
+            c->rc = RM_RC_ACTION_INVALID;
             break;
     }
 }
@@ -1197,6 +1278,7 @@ static void exec_cmd(Cmd *c) {
 static void drain_commands(void) {
     if (tl_in_drain) return;
     tl_in_drain = 1;
+    int cv_ok = ensure_cmd_cv();
     for (;;) {
         Cmd *c = NULL;
         pthread_mutex_lock(&g_cmd_mu);
@@ -1217,16 +1299,25 @@ static void drain_commands(void) {
         pthread_mutex_lock(&g_cmd_mu);
         if (c->state == 2) c->state = 3;
         else if (c->state == 4) c->state = 0;
-        pthread_cond_broadcast(&g_cmd_cv);
+        if (cv_ok)
+            pthread_cond_broadcast(&g_cmd_cv);
         pthread_mutex_unlock(&g_cmd_mu);
     }
     tl_in_drain = 0;
 }
 
-/* Execute a resource command on the Unity main thread and wait for result. */
+/* Execute a resource command on the Unity main thread and wait for result.
+ * Returns an action result (0/-1/-2/-3/-4) when executed, or a dedicated
+ * dispatcher code (-10..-15) for infrastructure failures/timeouts. Timeout
+ * codes are intentionally distinct from action codes so nativeInstantProgress
+ * can tell "not on map/cutscene" (-4) from "timed out" (-13/-14). */
 static int rm_dispatch_sync(int op, int a0, int a1, int *out_result) {
     if (!__atomic_load_n(&g_dispatch_ready, __ATOMIC_ACQUIRE))
-        return -10;
+        return RM_RC_DISPATCH_NOT_READY;
+    if (!ensure_cmd_cv()) {
+        LOGE("rm_dispatch_sync: command condvar unavailable");
+        return RM_RC_DISPATCH_INIT_FAILED;
+    }
     int mytid = current_tid();
     if (tl_is_unity ||
         (g_unity_tid && mytid == __atomic_load_n(&g_unity_tid, __ATOMIC_ACQUIRE))) {
@@ -1250,7 +1341,7 @@ static int rm_dispatch_sync(int op, int a0, int a1, int *out_result) {
     }
     if (!c) {
         pthread_mutex_unlock(&g_cmd_mu);
-        return -2;
+        return RM_RC_DISPATCH_NO_SLOTS;
     }
     memset(c, 0, sizeof(*c));
     c->state = 1;
@@ -1259,24 +1350,31 @@ static int rm_dispatch_sync(int op, int a0, int a1, int *out_result) {
     c->a1 = a1;
     __atomic_store_n(&g_has_pending, 1, __ATOMIC_RELEASE);
 
+    /* g_cmd_cv is initialized with CLOCK_MONOTONIC, so the deadline must use
+     * the same clock (immune to wall-clock jumps). */
     struct timespec ts;
-    clock_gettime(CLOCK_REALTIME, &ts);
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
+        LOGE("rm_dispatch_sync: clock_gettime(CLOCK_MONOTONIC) failed errno=%d", errno);
+        c->state = 0;
+        pthread_mutex_unlock(&g_cmd_mu);
+        return RM_RC_DISPATCH_CLOCK_FAILED;
+    }
     ts.tv_sec += (op == OP_INSTANT_PROGRESS) ? 15 : 3;
-    int rc = 0;
+    int rc = RM_RC_OK;
     while (c->state == 1 || c->state == 2) {
         int wr = pthread_cond_timedwait(&g_cmd_cv, &g_cmd_mu, &ts);
         if (wr == ETIMEDOUT) {
             if (c->state == 1) {
                 c->state = 0;
-                rc = -3;
+                rc = RM_RC_DISPATCH_TIMEOUT_QUEUED;
             } else if (c->state == 2) {
                 c->state = 4; /* abandoned; hook will free it after exec */
-                rc = -4;
+                rc = RM_RC_DISPATCH_TIMEOUT_RUNNING;
             }
             break;
         }
     }
-    if (rc == 0) {
+    if (rc == RM_RC_OK) {
         rc = c->rc;
         if (out_result) *out_result = c->result;
         if (c->state == 3) c->state = 0;
@@ -1599,7 +1697,9 @@ static void ensure_init_async(void) {
 static int rm_ready_or_init(void) {
     if (!__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE))
         ensure_init();
-    return __atomic_load_n(&g_dispatch_ready, __ATOMIC_ACQUIRE) ? 0 : -10;
+    return __atomic_load_n(&g_dispatch_ready, __ATOMIC_ACQUIRE)
+               ? RM_RC_OK
+               : RM_RC_DISPATCH_NOT_READY;
 }
 
 JNIEXPORT void JNICALL
@@ -1778,13 +1878,16 @@ Java_com_bossalien_racer01_ModMenu_nativeInstantProgress(JNIEnv *env, jclass cls
     (void)env;
     (void)cls;
     LOGI("nativeInstantProgress called");
-    if (rm_ready_or_init() != 0) {
+    if (rm_ready_or_init() != RM_RC_OK) {
         LOGE("nativeInstantProgress not ready (dispatch not initialized)");
-        return -10;
+        return RM_RC_DISPATCH_NOT_READY;
     }
     int result = 0;
     int rc = rm_dispatch_sync(OP_INSTANT_PROGRESS, 0, 0, &result);
-    if (rc != 0) {
+    if (rc != RM_RC_OK) {
+        /* rc is either an action result (e.g. -4 = not on map/cutscene,
+         * -1 = no event) or a dispatcher code (-10..-15, distinct set), so
+         * Smali's -4 mapping can never be confused with a dispatch timeout. */
         LOGE("nativeInstantProgress dispatch rc=%d", rc);
         return rc;
     }
