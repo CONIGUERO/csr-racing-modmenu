@@ -1763,7 +1763,7 @@ static int rm_dispatch_sync(int op, int a0, int a1, int *out_result) {
 static ModHook h_spend_fuel, h_get_fuel;
 static ModHook h_get_account, h_get_boost_used;
 static ModHook h_calc_rating;
-static ModHook h_car_select_update, h_delta_time;
+static ModHook h_car_select_update, h_screen_manager_late_update;
 static ModHook h_event_panel_selected, h_map_activate, h_map_deactivate, h_map_event_selected;
 
 /* --- Fuel ---------------------------------------------------------- */
@@ -1970,19 +1970,30 @@ static void hook_car_select_update(void *self) {
         rm_rebuild_car_select_screen(self);
 }
 
-/* --- Unity main-thread per-frame drain ----------------------------- */
-static float (*volatile orig_delta_time)(void);
+/* --- Unity main-thread per-frame drain ------------------------------
+ * ScreenManager.LateUpdate (0x70f0ec) is the persistent per-frame boundary.
+ * CSRScreenManager.Awake (0x5b7c20) registers the singleton and tail-calls
+ * ScreenManager.Awake (0x70e0a4); CSRInitialisers.MakeUI (0x901f2c)
+ * instantiates the UI root and CSRInitialisers.Persist (0x900ad4) reparents
+ * it under CSRInitialisation.get_Instance (0x8fff18), which calls
+ * Object.DontDestroyOnLoad (0x90002c). ScreenManager.LateUpdate is therefore
+ * invoked by Unity every frame across menu/scene transitions and race, after
+ * all Update work. Its first instruction (0xb9401808: ldr w8,[x0,#0x18]) is
+ * non-PC-relative and safe for the 4-byte B hook. Draining here (after the
+ * original method) avoids mutating scene state inside arbitrary game code
+ * that merely reads Time.deltaTime mid-Update. */
+static void (*volatile orig_screen_manager_late_update)(void *);
 
-static float hook_get_delta_time(void) {
+static void hook_screen_manager_late_update(void *self) {
     if (!tl_is_unity) {
         tl_is_unity = 1;
         __atomic_store_n(&g_unity_tid, current_tid(), __ATOMIC_RELEASE);
     }
+    void (*orig)(void *) =
+        __atomic_load_n(&orig_screen_manager_late_update, __ATOMIC_ACQUIRE);
+    if (orig) orig(self);
     if (__atomic_load_n(&g_has_pending, __ATOMIC_ACQUIRE))
         drain_commands();
-    float (*orig)(void) = __atomic_load_n(&orig_delta_time, __ATOMIC_ACQUIRE);
-    if (orig) return orig();
-    return 0.0f;
 }
 
 /* ------------------------------------------------------------------ */
@@ -2019,15 +2030,16 @@ static void install_hooks(void) {
         else LOGE("hook %s @0x%x FAIL rc=%d", defs[i].name, defs[i].offset, rc);
     }
 
-    /* Install per-frame deltaTime hook last. */
-    int rc = mod_hook_install_b_offset_ex(&h_delta_time, 0x1129010u,
-                                          (void *)hook_get_delta_time,
-                                          (void **)&orig_delta_time);
+    /* Install the end-of-frame boundary hook last and only enable JNI
+     * dispatch once it is live. */
+    int rc = mod_hook_install_b_offset_ex(&h_screen_manager_late_update, 0x70f0ecu,
+                                          (void *)hook_screen_manager_late_update,
+                                          (void **)&orig_screen_manager_late_update);
     if (rc == 0) {
         __atomic_store_n(&g_dispatch_ready, 1, __ATOMIC_RELEASE);
-        LOGI("hook Time.get_deltaTime @0x1129010 OK");
+        LOGI("hook ScreenManager.LateUpdate @0x70f0ec OK");
     } else {
-        LOGE("hook Time.get_deltaTime @0x1129010 FAIL rc=%d", rc);
+        LOGE("hook ScreenManager.LateUpdate @0x70f0ec FAIL rc=%d", rc);
     }
 }
 
