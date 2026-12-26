@@ -2139,7 +2139,7 @@
     invoke-virtual {v0, p1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
     const v1, -854536
     invoke-virtual {v0, v1}, Landroid/widget/TextView;->setTextColor(I)V
-    const/high16 v1, 0x41380000
+    const/high16 v1, 0x41600000
     invoke-virtual {v0, v1}, Landroid/widget/TextView;->setTextSize(F)V
     invoke-direct {p0, v0}, Lcom/bossalien/racer01/ModMenu;->applyGameTypeface(Landroid/widget/TextView;)V
     const/4 v1, 0x0
@@ -2150,7 +2150,7 @@
     const/16 v1, 0xa
     invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v2
-    const/16 v1, 0x6
+    const/16 v1, 0x2
     invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v3
     invoke-virtual {v0, v2, v3, v2, v3}, Landroid/view/View;->setPadding(IIII)V
@@ -2159,7 +2159,7 @@
     move-result-object v4
     invoke-virtual {v0, v4}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
 
-    const/16 v1, 0x22
+    const/16 v1, 0x1f
     invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v1
     invoke-virtual {v0, v1}, Landroid/view/View;->setMinimumHeight(I)V
@@ -2254,6 +2254,22 @@
 
     invoke-virtual {p1, p2, v0}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
+    return-void
+.end method
+
+
+.method private setActionButtonHeight(Landroid/view/View;)V
+    .locals 2
+
+    invoke-virtual {p1}, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup$LayoutParams;
+    move-result-object v0
+
+    const/16 v1, 0x1f
+    invoke-direct {p0, v1}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v1
+
+    iput v1, v0, Landroid/view/ViewGroup$LayoutParams;->height:I
+    invoke-virtual {p1, v0}, Landroid/view/View;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
     return-void
 .end method
 
@@ -2628,7 +2644,7 @@
     const/16 v5, 0xa
     invoke-direct {p0, v5}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v5
-    const/16 v7, 0x6
+    const/16 v7, 0x2
     invoke-direct {p0, v7}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v7
     invoke-virtual {v11, v5, v7, v5, v7}, Landroid/view/View;->setPadding(IIII)V
@@ -2674,10 +2690,12 @@
 
     new-instance v5, Landroid/widget/LinearLayout$LayoutParams;
     const/4 v7, -1
-    const/4 v8, -2
+    const/16 v8, 0x1f
+    invoke-direct {p0, v8}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v8
     invoke-direct {v5, v7, v8}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
     const/4 v7, 0
-    const/4 v8, 3
+    const/16 v8, 0x8
     invoke-direct {p0, v8}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v8
     invoke-virtual {v5, v7, v7, v7, v8}, Landroid/view/ViewGroup$MarginLayoutParams;->setMargins(IIII)V
@@ -2697,6 +2715,7 @@
     invoke-direct {p0, v12, v5}, Lcom/bossalien/racer01/ModMenu;->setButtonIcon(Landroid/widget/Button;Ljava/lang/String;)V
     invoke-virtual {v12, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
     invoke-direct {p0, v0, v12}, Lcom/bossalien/racer01/ModMenu;->addFullWidthView(Landroid/view/ViewGroup;Landroid/view/View;)V
+    invoke-direct {p0, v12}, Lcom/bossalien/racer01/ModMenu;->setActionButtonHeight(Landroid/view/View;)V
 
     # Language selection action
     const-string v5, "SET LANGUAGE"
@@ -2706,6 +2725,7 @@
     invoke-virtual {v12, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
     invoke-direct {p0, v12}, Lcom/bossalien/racer01/ModMenu;->stylePrimaryButton(Landroid/widget/Button;)V
     invoke-direct {p0, v0, v12}, Lcom/bossalien/racer01/ModMenu;->addFullWidthView(Landroid/view/ViewGroup;Landroid/view/View;)V
+    invoke-direct {p0, v12}, Lcom/bossalien/racer01/ModMenu;->setActionButtonHeight(Landroid/view/View;)V
 
     # Footer actions (Resources is the only bottom action; all on/off removed)
     new-instance v4, Landroid/widget/LinearLayout;
@@ -2724,6 +2744,7 @@
     invoke-virtual {v12, p0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
     invoke-direct {p0, v12}, Lcom/bossalien/racer01/ModMenu;->stylePrimaryButton(Landroid/widget/Button;)V
     invoke-direct {p0, v4, v12, v13}, Lcom/bossalien/racer01/ModMenu;->addWeightedView(Landroid/view/ViewGroup;Landroid/view/View;F)V
+    invoke-direct {p0, v12}, Lcom/bossalien/racer01/ModMenu;->setActionButtonHeight(Landroid/view/View;)V
 
     new-instance v5, Landroid/widget/LinearLayout$LayoutParams;
     const/4 v7, -1

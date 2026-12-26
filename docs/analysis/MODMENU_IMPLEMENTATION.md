@@ -122,6 +122,42 @@ more issues were fixed:
   not opened over a crew/narrative cutscene screen.
 - added final-screen and XP database log lines for diagnostics.
 
+### v26 fixes (match config-menu button sizes; no more fat/skinny actions)
+
+`modfinally.jpg` showed v25's 9-patch skins rendering correctly, but the
+action buttons did not match the in-game config/Options buttons in
+`buttonsref.jpg`:
+
+- `INSTANT PROGRESS` / `SET LANGUAGE` were ~48dp tall (Android Button default
+  minimum) — visibly much fatter than the config buttons;
+- `RESOURCES` was squished to ~20dp because the main panel content overflowed
+  the screen height and the footer row got compressed.
+
+Measured from `buttonsref.jpg` (2340x1080, density ~2.8): config buttons are
+440x86px (~31dp tall, glyph height ~29px), vertical pitch 108px (8dp gap).
+v26 aligns the main panel to that size:
+
+- Main toggle rows: fixed **31dp** height (was ~38dp from 6dp vertical padding +
+  26dp icon/toggle); vertical padding 6dp -> 2dp, bottom row gap 3dp -> 8dp
+  (matches the config menu's 22px pitch gap). Row text (14sp) and icons stay at
+  their config-matching visual sizes.
+- Action buttons (`makeButton`): text size 11.5sp -> 14sp (matches config
+  label glyph height ~29px), vertical padding 6dp -> 2dp, minimum height
+  34dp -> 31dp.
+- `setActionButtonHeight` pins the `INSTANT PROGRESS`, `SET LANGUAGE` and
+  `RESOURCES` buttons' layout params to **31dp** height, so all three are
+  identical and `RESOURCES` can no longer shrink. With the new heights the
+  panel content (~339dp / ~950px) fits comfortably in the 1080px screen.
+- Resource-panel small buttons/tabs keep their previous compact sizes.
+
+### v26 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v26.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `be3e4a00c8ae01b8e2ad1811e0afe623f250c6e047f65db0d27096241a4e1d21`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v25 fixes (buttons rendered as plain stretched bitmaps — chunk byte order)
 
 v24 started correctly but every 9-patch button rendered as a distorted
