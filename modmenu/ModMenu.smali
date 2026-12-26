@@ -2845,7 +2845,7 @@
     move-result v2
     sub-int/2addr v1, v2
 
-    if-ltz v1, :ok
+    if-gez v1, :ok
     const/4 v1, 0x0
 
     :ok
@@ -3016,12 +3016,13 @@
     const-string v6, "icon_cars"
     invoke-direct {p0, v5, v6}, Lcom/bossalien/racer01/ModMenu;->setButtonIcon(Landroid/widget/Button;Ljava/lang/String;)V
     new-instance v6, Landroid/widget/LinearLayout$LayoutParams;
-    const/4 v7, 0
+    const/16 v7, 0x70
+    invoke-direct {p0, v7}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v7
     const/16 v8, 0x1f
     invoke-direct {p0, v8}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v8
-    const/high16 v9, 0x3f800000
-    invoke-direct {v6, v7, v8, v9}, Landroid/widget/LinearLayout$LayoutParams;-><init>(IIF)V
+    invoke-direct {v6, v7, v8}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
     const/4 v7, 0
     const/4 v8, 6
     invoke-direct {p0, v8}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
@@ -3037,12 +3038,13 @@
     const-string v6, "icon_upgrades"
     invoke-direct {p0, v5, v6}, Lcom/bossalien/racer01/ModMenu;->setButtonIcon(Landroid/widget/Button;Ljava/lang/String;)V
     new-instance v6, Landroid/widget/LinearLayout$LayoutParams;
-    const/4 v7, 0
+    const/16 v7, 0x70
+    invoke-direct {p0, v7}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
+    move-result v7
     const/16 v8, 0x1f
     invoke-direct {p0, v8}, Lcom/bossalien/racer01/ModMenu;->dp(I)I
     move-result v8
-    const/high16 v9, 0x3f800000
-    invoke-direct {v6, v7, v8, v9}, Landroid/widget/LinearLayout$LayoutParams;-><init>(IIF)V
+    invoke-direct {v6, v7, v8}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
     invoke-virtual {v1, v5, v6}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
     invoke-virtual {v0, v1}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
 

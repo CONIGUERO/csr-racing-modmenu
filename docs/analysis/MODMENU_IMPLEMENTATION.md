@@ -122,6 +122,31 @@ more issues were fixed:
   not opened over a crew/narrative cutscene screen.
 - added final-screen and XP database log lines for diagnostics.
 
+### v29 fixes (restore list viewport and compact the tabs)
+
+`modsquished1.jpg` / `modsquished2.jpg` showed the v28 list card collapsed to
+a thin empty strip and the tabs stretched across the full panel width.
+
+- **List height bug:** `computeResourceListHeightPx()` ended with
+  `if-ltz v1, :ok`, which means "if v1 < 0 jump"; the intended guard was
+  `if-gez` ("if >= 0 jump"). Every positive height fell through to
+  `const/4 v1, 0x0`, collapsing the ScrollView to 0px. Changed to
+  `if-gez v1, :ok`; at 1080p the helper now returns 341px (124dp) for 4 full
+  rows of cars/upgrades with no clipped row.
+- **Tabs:** replaced the full-width weight-1 tabs with compact fixed-width
+  **112dp x 31dp** tabs (6dp gap), keeping the blue active / black inactive
+  skins and 20dp icons. They no longer span the panel width.
+- Everything else from v28 is unchanged (controls row, 28dp list rows,
+  adaptive whole-row viewport, 92x31dp footer buttons).
+
+### v29 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v29.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `bc8cb423158eb5f113bb85765fd404d3aab7b394819ba9d254ffe78c7b11c13e`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
 ### v28 fixes (sleek, compact Resource Manager layout)
 
 `modres1.jpg` / `modres2.jpg` showed the Resource Manager using Android's
