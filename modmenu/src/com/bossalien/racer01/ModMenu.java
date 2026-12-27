@@ -454,15 +454,19 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
     }
 
     private void setButtonIcon(Button button, String name) {
+        setButtonIcon(button, name, 20, 8);
+    }
+
+    private void setButtonIcon(Button button, String name, int sizeDp, int paddingDp) {
         Bitmap bitmap = loadAssetBitmap(name);
         if (bitmap == null) {
             return;
         }
-        int size = dp(20);
+        int size = dp(sizeDp);
         Bitmap scaled = Bitmap.createScaledBitmap(bitmap, size, size, true);
         BitmapDrawable drawable = new BitmapDrawable(this.activity.getResources(), scaled);
         button.setCompoundDrawablesWithIntrinsicBounds(drawable, null, null, null);
-        button.setCompoundDrawablePadding(dp(8));
+        button.setCompoundDrawablePadding(dp(paddingDp));
     }
 
     private void applyGameTypeface(TextView textView) {
@@ -608,11 +612,15 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
     }
 
     private GradientDrawable makeGradientBg(int topColor, int bottomColor, int strokeColor, int radiusDp) {
+        return makeGradientBg(topColor, bottomColor, strokeColor, radiusDp, 2);
+    }
+
+    private GradientDrawable makeGradientBg(int topColor, int bottomColor, int strokeColor, int radiusDp, int strokeWidthDp) {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setColors(new int[]{topColor, bottomColor});
         drawable.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
         drawable.setCornerRadius(dp(radiusDp));
-        drawable.setStroke(dp(2), strokeColor);
+        drawable.setStroke(dp(strokeWidthDp), strokeColor);
         return drawable;
     }
 
@@ -657,13 +665,13 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
         Button button = new Button(this.activity);
         button.setText(text);
         button.setTextColor(COLOR_TEXT_LIGHT);
-        button.setTextSize(12.0f);
+        button.setTextSize(11.5f);
         applyGameTypeface(button);
         button.setAllCaps(false);
         button.setGravity(Gravity.CENTER);
-        button.setPadding(dp(10), dp(2), dp(10), dp(2));
-        button.setMinimumWidth(dp(100));
-        button.setMinimumHeight(dp(32));
+        button.setPadding(dp(8), dp(1), dp(8), dp(1));
+        button.setMinimumWidth(0);
+        button.setMinimumHeight(dp(26));
         button.setBackground(makeSteelBg());
         button.setClickable(true);
         return button;
@@ -712,6 +720,40 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
         button.setMinimumWidth(dp(34));
         button.setMinimumHeight(dp(24));
         return button;
+    }
+
+    private Button makeCompactButton(String text, float textSize, int paddingHorizontalDp) {
+        Button button = makeSmallButton(text);
+        button.setTextSize(textSize);
+        button.setPadding(dp(paddingHorizontalDp), 0, dp(paddingHorizontalDp), 0);
+        button.setMinimumWidth(0);
+        button.setMinimumHeight(0);
+        return button;
+    }
+
+    private Button makeCompactToolbarButton(String text) {
+        return makeCompactButton(text, 10.5f, 6);
+    }
+
+    private void addCompactWeightedView(LinearLayout parent, View view, float weight,
+            int leftMarginDp, int rightMarginDp) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(24), weight);
+        params.setMargins(dp(leftMarginDp), 0, dp(rightMarginDp), 0);
+        parent.addView(view, params);
+    }
+
+    private void addCompactFixedView(LinearLayout parent, View view, int widthDp,
+            int leftMarginDp, int rightMarginDp) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(widthDp), dp(24));
+        params.setMargins(dp(leftMarginDp), 0, dp(rightMarginDp), 0);
+        parent.addView(view, params);
+    }
+
+    private LinearLayout.LayoutParams makeToolbarParams() {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.setMargins(0, 0, 0, dp(3));
+        return params;
     }
 
     private LinearLayout makeRow() {
@@ -955,14 +997,18 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
         if (metrics == null) {
             return dp(124);
         }
-        int rows = ((((metrics.heightPixels - dp(68)) - dp(191)) - dp(8)) + dp(FLAG_COUNT)) / dp(32);
+        int available = metrics.heightPixels - dp(66) - dp(4) - dp(151);
+        int rows = (available + dp(2)) / dp(28);
         if (rows < 3) {
             rows = 3;
         }
-        if (rows > 6) {
-            rows = 6;
+        if (rows > 7) {
+            rows = 7;
         }
-        int height = (rows * dp(32)) - dp(FLAG_COUNT);
+        if (rows < 1) {
+            return 0;
+        }
+        int height = (rows * dp(28)) - dp(2);
         if (height < 0) {
             return 0;
         }
@@ -973,7 +1019,7 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
         LinearLayout resourcePanel = new LinearLayout(this.activity);
         resourcePanel.setOrientation(LinearLayout.VERTICAL);
         resourcePanel.setBackground(makePanelBg());
-        int panelPadding = dp(10);
+        int panelPadding = dp(8);
         resourcePanel.setPadding(panelPadding, panelPadding, panelPadding, panelPadding);
         resourcePanel.setVisibility(View.GONE);
         resourcePanel.setElevation(dp(8));
@@ -982,12 +1028,10 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
         LinearLayout header = new LinearLayout(this.activity);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(6), dp(2), dp(6), dp(2));
         Drawable headerBg = makeAssetDrawable("header_bar");
         if (headerBg != null) {
             header.setBackground(headerBg);
-            int paddingH = dp(6);
-            int paddingV = dp(4);
-            header.setPadding(paddingH, paddingV, paddingH, paddingV);
         }
 
         ImageView logo = new ImageView(this.activity);
@@ -997,7 +1041,7 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
         }
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         logo.setClickable(false);
-        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(60), dp(23));
+        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(50), dp(20));
         logoParams.setMargins(0, 0, dp(8), 0);
         header.addView(logo, logoParams);
 
@@ -1007,9 +1051,10 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
 
         TextView titleView = new TextView(this.activity);
         titleView.setText("RESOURCE MANAGER");
-        titleView.setTextSize(16.0f);
+        titleView.setTextSize(14.5f);
         titleView.setTextColor(COLOR_TEXT_LIGHT);
         applyGameTypeface(titleView);
+        titleView.setSingleLine(true);
         titleView.setLetterSpacing(0.05f);
         titleColumn.addView(titleView);
 
@@ -1022,13 +1067,13 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
         statusView.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        statusParams.setMargins(0, dp(2), 0, 0);
+        statusParams.setMargins(0, dp(1), 0, 0);
         titleColumn.addView(statusView, statusParams);
         this.resourceStatusView = statusView;
 
         LinearLayout.LayoutParams headerParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        headerParams.setMargins(0, 0, 0, dp(4));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(38));
+        headerParams.setMargins(0, 0, 0, dp(3));
         resourcePanel.addView(header, headerParams);
 
         LinearLayout tabs = new LinearLayout(this.activity);
@@ -1038,17 +1083,22 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
         Button carsTab = makeTabButton("CARS");
         this.btnResCars = carsTab;
         carsTab.setOnClickListener(this);
-        setButtonIcon(carsTab, "icon_cars");
-        LinearLayout.LayoutParams carsTabParams = new LinearLayout.LayoutParams(dp(112), dp(31));
-        carsTabParams.setMargins(0, 0, dp(6), 0);
+        setButtonIcon(carsTab, "icon_cars", 18, 6);
+        LinearLayout.LayoutParams carsTabParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.MATCH_PARENT, 1.0f);
+        carsTabParams.setMargins(0, 0, dp(2), 0);
         tabs.addView(carsTab, carsTabParams);
 
         Button upgradesTab = makeTabButton("UPGRADES");
         this.btnResUpgrades = upgradesTab;
         upgradesTab.setOnClickListener(this);
-        setButtonIcon(upgradesTab, "icon_upgrades");
-        tabs.addView(upgradesTab, new LinearLayout.LayoutParams(dp(112), dp(31)));
-        resourcePanel.addView(tabs);
+        setButtonIcon(upgradesTab, "icon_upgrades", 18, 6);
+        LinearLayout.LayoutParams upgradesTabParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.MATCH_PARENT, 1.0f);
+        upgradesTabParams.setMargins(dp(2), 0, 0, 0);
+        tabs.addView(upgradesTab, upgradesTabParams);
+        resourcePanel.addView(tabs, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(26)));
 
         View divider = new View(this.activity);
         divider.setBackgroundColor(-8616047);
@@ -1060,13 +1110,13 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
         this.resourceControls = controls;
         LinearLayout.LayoutParams controlsParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        controlsParams.setMargins(dp(2), dp(4), dp(2), 0);
+        controlsParams.setMargins(dp(2), dp(3), dp(2), 0);
         resourcePanel.addView(controls, controlsParams);
 
         LinearLayout listCard = new LinearLayout(this.activity);
         listCard.setOrientation(LinearLayout.VERTICAL);
         listCard.setBackground(makeGradientBg(-14408668, -16382458, -9800836, 10));
-        listCard.setPadding(dp(6), dp(6), dp(6), dp(6));
+        listCard.setPadding(dp(5), dp(5), dp(5), dp(5));
 
         ScrollView scrollView = new ScrollView(this.activity);
         scrollView.setVerticalScrollBarEnabled(false);
@@ -1090,23 +1140,21 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
         bottomBar.setOrientation(LinearLayout.HORIZONTAL);
         bottomBar.setGravity(Gravity.CENTER_VERTICAL);
 
-        Button backButton = makeSmallButton("BACK");
+        Button backButton = makeCompactToolbarButton("BACK");
         this.btnResBack = backButton;
         backButton.setOnClickListener(this);
-        addWrapView(bottomBar, backButton);
-        setButtonWidthDp(backButton, 92);
+        addCompactFixedView(bottomBar, backButton, 80, 2, 2);
 
         bottomBar.addView(new View(this.activity), new LinearLayout.LayoutParams(0, 1, 1.0f));
 
-        Button closeButton = makeSmallButton("CLOSE");
+        Button closeButton = makeCompactToolbarButton("CLOSE");
         this.btnResClose = closeButton;
         closeButton.setOnClickListener(this);
-        addWrapView(bottomBar, closeButton);
-        setButtonWidthDp(closeButton, 92);
+        addCompactFixedView(bottomBar, closeButton, 80, 2, 2);
 
         LinearLayout.LayoutParams bottomParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        bottomParams.setMargins(0, dp(5), 0, 0);
+        bottomParams.setMargins(0, dp(3), 0, 0);
         resourcePanel.addView(bottomBar, bottomParams);
     }
 
@@ -1486,46 +1534,40 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
         }
 
         LinearLayout toolbar = makeRow();
-        Button giveAll = makeSmallButton("GIVE ALL");
+        Button giveAll = makeCompactToolbarButton("GIVE ALL");
         giveAll.setTag(-101);
         giveAll.setOnClickListener(this);
         stylePrimaryButton(giveAll);
-        addWrapView(toolbar, giveAll);
-        setButtonWidthDp(giveAll, 92);
+        addCompactFixedView(toolbar, giveAll, 64, 2, 2);
 
-        Button revokeAll = makeSmallButton("REVOKE ALL");
+        Button revokeAll = makeCompactToolbarButton("REVOKE ALL");
         revokeAll.setTag(-102);
         revokeAll.setOnClickListener(this);
-        addWrapView(toolbar, revokeAll);
-        setButtonWidthDp(revokeAll, 92);
+        addCompactFixedView(toolbar, revokeAll, 76, 2, 2);
 
         int pageNumber = pageCount > 0 ? page + 1 : 0;
         TextView pageLabel = new TextView(this.activity);
         pageLabel.setText("CARS " + pageNumber + "/" + pageCount + "   owned " + ownedCount);
         pageLabel.setTextColor(COLOR_TEXT_CARS_COUNT);
-        pageLabel.setTextSize(10.0f);
+        pageLabel.setTextSize(9.0f);
         applyGameTypeface(pageLabel);
         pageLabel.setGravity(Gravity.CENTER);
         pageLabel.setSingleLine(true);
-        pageLabel.setPadding(dp(6), 0, dp(6), 0);
-        addWeightedView(toolbar, pageLabel, 1.0f);
+        pageLabel.setEllipsize(TextUtils.TruncateAt.END);
+        pageLabel.setPadding(dp(4), 0, dp(4), 0);
+        addCompactWeightedView(toolbar, pageLabel, 1.0f, 0, 0);
 
-        Button prevButton = makeSmallButton("PREV");
+        Button prevButton = makeCompactToolbarButton("PREV");
         prevButton.setTag(-103);
         prevButton.setOnClickListener(this);
-        addWrapView(toolbar, prevButton);
-        setButtonWidthDp(prevButton, 54);
+        addCompactFixedView(toolbar, prevButton, 38, 2, 2);
 
-        Button nextButton = makeSmallButton("NEXT");
+        Button nextButton = makeCompactToolbarButton("NEXT");
         nextButton.setTag(-104);
         nextButton.setOnClickListener(this);
-        addWrapView(toolbar, nextButton);
-        setButtonWidthDp(nextButton, 54);
+        addCompactFixedView(toolbar, nextButton, 38, 2, 2);
 
-        LinearLayout.LayoutParams toolbarParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        toolbarParams.setMargins(0, 0, 0, dp(4));
-        controls.addView(toolbar, toolbarParams);
+        controls.addView(toolbar, makeToolbarParams());
 
         int firstCar = page * 20;
         int endCar = firstCar + 20;
@@ -1552,17 +1594,17 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
                 rowFillColor = -15065566;
                 rowStrokeColor = -11379610;
             }
-            row.setBackground(makeRoundBgR(rowFillColor, rowStrokeColor, 8));
-            row.setPadding(dp(10), dp(4), dp(10), dp(4));
+            row.setBackground(makeRoundBgR(rowFillColor, rowStrokeColor, 7));
+            row.setPadding(dp(8), 0, dp(8), 0);
             row.setClickable(true);
             row.setOnClickListener(this);
             row.setTag(Integer.valueOf(carIndex));
-            row.addView(makeAssetIcon("icon_cars", 20));
+            row.addView(makeAssetIcon("icon_cars", 17));
 
             TextView nameView = new TextView(this.activity);
             nameView.setText(label);
             nameView.setTextColor(COLOR_TEXT_LIGHT);
-            nameView.setTextSize(11.5f);
+            nameView.setTextSize(11.0f);
             applyGameTypeface(nameView);
 
             TextView statusView = new TextView(this.activity);
@@ -1583,24 +1625,25 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
             }
             statusView.setText(statusText);
             statusView.setTextColor(statusTextColor);
-            statusView.setTextSize(9.0f);
+            statusView.setTextSize(8.5f);
             applyGameTypeface(statusView);
             statusView.setGravity(Gravity.CENTER);
+            statusView.setSingleLine(true);
             statusView.setBackground(makeRoundBgR(statusFillColor, statusStrokeColor, 7));
-            statusView.setPadding(dp(6), dp(1), dp(6), dp(1));
+            statusView.setPadding(dp(4), 0, dp(4), 0);
 
             LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
             nameParams.gravity = Gravity.CENTER_VERTICAL;
             row.addView(nameView, nameParams);
 
-            LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(dp(50), dp(20));
+            LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(dp(46), dp(18));
             statusParams.gravity = Gravity.CENTER_VERTICAL;
             row.addView(statusView, statusParams);
 
             LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(28));
-            rowParams.setMargins(0, 0, 0, dp(4));
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(26));
+            rowParams.setMargins(0, 0, 0, dp(2));
             content.addView(row, rowParams);
         }
 
@@ -1610,10 +1653,10 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
         TextView emptyView = new TextView(this.activity);
         emptyView.setText("No cars available (native unavailable?)");
         emptyView.setTextColor(COLOR_TEXT_SUBTLE);
-        emptyView.setTextSize(12.0f);
+        emptyView.setTextSize(11.0f);
         applyGameTypeface(emptyView);
         emptyView.setGravity(Gravity.CENTER);
-        emptyView.setPadding(dp(8), dp(8), dp(8), dp(8));
+        emptyView.setPadding(dp(6), dp(6), dp(6), dp(6));
         content.addView(emptyView);
     }
 
@@ -1633,32 +1676,29 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
         styleTabButton(this.btnResUpgrades, true);
 
         LinearLayout toolbar = makeRow();
-        Button maxAll = makeSmallButton("MAX ALL");
+        Button maxAll = makeCompactToolbarButton("MAX ALL");
         maxAll.setTag(-201);
         maxAll.setOnClickListener(this);
         stylePrimaryButton(maxAll);
-        addWeightedView(toolbar, maxAll, 1.0f);
+        addCompactWeightedView(toolbar, maxAll, 0.82f, 2, 2);
 
-        Button zeroAll = makeSmallButton("ZERO ALL");
+        Button zeroAll = makeCompactToolbarButton("ZERO ALL");
         zeroAll.setTag(-202);
         zeroAll.setOnClickListener(this);
-        addWeightedView(toolbar, zeroAll, 1.0f);
+        addCompactWeightedView(toolbar, zeroAll, 0.88f, 2, 8);
 
-        Button allCarsMax = makeSmallButton("ALL CARS MAX");
+        Button allCarsMax = makeCompactToolbarButton("ALL CARS MAX");
         allCarsMax.setTag(-203);
         allCarsMax.setOnClickListener(this);
         stylePrimaryButton(allCarsMax);
-        addWeightedView(toolbar, allCarsMax, 1.0f);
+        addCompactWeightedView(toolbar, allCarsMax, 1.15f, 2, 2);
 
-        Button allCarsZero = makeSmallButton("ALL CARS ZERO");
+        Button allCarsZero = makeCompactToolbarButton("ALL CARS ZERO");
         allCarsZero.setTag(-204);
         allCarsZero.setOnClickListener(this);
-        addWeightedView(toolbar, allCarsZero, 1.0f);
+        addCompactWeightedView(toolbar, allCarsZero, 1.22f, 2, 2);
 
-        LinearLayout.LayoutParams toolbarParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        toolbarParams.setMargins(0, 0, 0, dp(4));
-        controls.addView(toolbar, toolbarParams);
+        controls.addView(toolbar, makeToolbarParams());
 
         int upgradeCount = callNativeGetUpgradeCount();
         for (int i = 0; i < upgradeCount; i++) {
@@ -1671,17 +1711,20 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
             LinearLayout row = new LinearLayout(this.activity);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setBackground(makeGradientBg(-14408668, -16382458, -9800836, 8));
-            row.setPadding(dp(10), dp(1), dp(10), dp(1));
+            row.setBackground(makeGradientBg(-14408668, -16382458, -9800836, 7, 1));
+            row.setPadding(dp(8), dp(1), dp(5), dp(1));
 
             String iconName = i >= UPG_ICON_NAMES.length ? "icon_upgrades" : UPG_ICON_NAMES[i];
-            row.addView(makeAssetIcon(iconName, 18));
+            row.addView(makeAssetIcon(iconName, 17));
 
             TextView nameView = new TextView(this.activity);
             nameView.setText(upgradeName);
             nameView.setTextColor(COLOR_TEXT_LIGHT);
-            nameView.setTextSize(11.5f);
+            nameView.setTextSize(11.0f);
             applyGameTypeface(nameView);
+            nameView.setSingleLine(true);
+            nameView.setEllipsize(TextUtils.TruncateAt.END);
+            nameView.setGravity(Gravity.CENTER_VERTICAL);
             LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
             nameParams.gravity = Gravity.CENTER_VERTICAL;
@@ -1690,34 +1733,35 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
             TextView levelView = new TextView(this.activity);
             levelView.setText("LVL " + level + "/5");
             levelView.setTextColor(COLOR_TEXT_HIGHLIGHT);
-            levelView.setTextSize(9.0f);
+            levelView.setTextSize(8.5f);
             applyGameTypeface(levelView);
+            levelView.setGravity(Gravity.CENTER);
+            levelView.setSingleLine(true);
+            levelView.setPadding(0, 0, 0, 0);
             levelView.setBackground(makeRoundBgR(-15455174, -11552536, 7));
-            levelView.setPadding(dp(6), dp(1), dp(6), dp(1));
-            LinearLayout.LayoutParams levelParams = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            LinearLayout.LayoutParams levelParams = new LinearLayout.LayoutParams(dp(50), dp(18));
             levelParams.gravity = Gravity.CENTER_VERTICAL;
-            levelParams.setMargins(0, 0, dp(4), 0);
+            levelParams.setMargins(0, 0, dp(6), 0);
             row.addView(levelView, levelParams);
 
-            Button maxButton = makeSmallButton("MAX");
+            Button maxButton = makeCompactButton("MAX", 10.0f, 4);
             maxButton.setTag(Integer.valueOf(i * 2));
             maxButton.setOnClickListener(this);
             stylePrimaryButton(maxButton);
-            LinearLayout.LayoutParams maxParams = new LinearLayout.LayoutParams(dp(58), dp(26));
-            maxParams.setMargins(dp(6), 0, 0, 0);
+            LinearLayout.LayoutParams maxParams = new LinearLayout.LayoutParams(dp(46), dp(21));
+            maxParams.setMargins(0, 0, 0, 0);
             row.addView(maxButton, maxParams);
 
-            Button zeroButton = makeSmallButton("0");
+            Button zeroButton = makeCompactButton("0", 10.0f, 4);
             zeroButton.setTag(Integer.valueOf((i * 2) + 1));
             zeroButton.setOnClickListener(this);
-            LinearLayout.LayoutParams zeroParams = new LinearLayout.LayoutParams(dp(44), dp(26));
-            zeroParams.setMargins(dp(6), 0, 0, 0);
+            LinearLayout.LayoutParams zeroParams = new LinearLayout.LayoutParams(dp(34), dp(21));
+            zeroParams.setMargins(dp(4), 0, 0, 0);
             row.addView(zeroButton, zeroParams);
 
             LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(28));
-            rowParams.setMargins(0, 0, 0, dp(4));
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(26));
+            rowParams.setMargins(0, 0, 0, dp(2));
             content.addView(row, rowParams);
         }
 

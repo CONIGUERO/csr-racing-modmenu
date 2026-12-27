@@ -27,9 +27,10 @@ base APK  ──►  disassemble classes.dex
   World Tour pins) and awards a win through the game's own completion path, including
   rewards, event/pin progression, and post-race cutscenes/dialog sequences
 - **Fix Daily Battle**
-- **Resource Manager** (`CARS` / `UPGRADES` tabs)
+- **Resource Manager** (`CARS` / `UPGRADES` tabs) — compact layout with full-width
+  segmented tabs, grouped toolbar actions, and a 5–7-row list viewport
   - Give/revoke individual cars, `GIVE ALL`, `REVOKE ALL`, paging
-  - Set individual upgrades to `MAX` / `0`, plus `MAX ALL` / `ZERO ALL` and all-cars actions
+  - Set individual upgrades to `MAX` / `0` on compact rows, plus `MAX ALL` / `ZERO ALL` and all-cars actions
 - **Game-GUI skin** — built at runtime from assets extracted from the supplied
   base APK at build time: black/blue 9-patch game button skins sliced from
   `GUIFast_SmallStuff_Tint` (normal/pressed states via `StateListDrawable`),

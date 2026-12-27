@@ -1,15 +1,18 @@
-# CSR Racing 5.1.5 — Mod Menu Implementation (latest: v37)
+# CSR Racing 5.1.5 — Mod Menu Implementation (latest: v38)
 
-> **Where to start:** The latest build is **v37**, where the ON toggle now
-> uses the same OFF pressed-BACK dark track gradient (gunmetal rim and inner
-> line); only the right-hand knob is blue from the unpressed blue button
-> texture, while the OFF knob stays an unpressed black button on the left. The
-> v34 Java source/UI port and build flow remain current.
+> **Where to start:** The latest build is **v38**, which reworks the Resource
+> Manager layout (visual evidence: `upcropped.jpg`): compact header/tabs/toolbars,
+> full-width segmented tabs, a larger list viewport showing 5–7 rows, cleaner
+> compact upgrade rows with 1dp borders and proportionally sized MAX/0 buttons,
+> grouped toolbar actions, and wider alignment — while keeping the existing
+> style/palette/game button skins/fonts/icons/tag routing/behavior intact. The
+> v37 ON-toggle track/knob artwork, v34 Java source/UI port, and build flow
+> remain current.
 > Version history below is ordered chronologically from **v2 (oldest)** to
-> **v37 (newest)**; where recorded, each version's artifacts follow its changes.
+> **v38 (newest)**; where recorded, each version's artifacts follow its changes.
 > (v3/v4 fix notes are in the **Startup crash fix** and **Final artifacts (v4)**
 > sections.) The detailed **v8 Instant Progress** section describes the Instant
-> Progress feature introduced in v8; v9–v37 record the fixes and UI changes
+> Progress feature introduced in v8; v9–v38 record the fixes and UI changes
 > built on it. Reference sections (native hooks, build pipeline, and
 > verification) are at the end of the document and describe the current
 > Java-source build flow.
@@ -1103,6 +1106,41 @@ knob remains clipped from `btn_black_normal` (with a dark outline). Size
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
 - SHA-256: `767681f68f09e5b802a1230e040abb8459d97629012099594e396be47f2325d7`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
+## v38 (Resource Manager layout cleanup)
+
+Visual evidence for the previous layout: `upcropped.jpg`. The Resource Manager
+window was reorganized in `ModMenu.java` without changing palette, game button
+skins, fonts, icons, tags, config, native signatures, or click behavior:
+
+- **Panel chrome**: outer padding reduced to 8dp; header fixed at 38dp tall
+  (6x2dp padding, 50x20dp logo, 14.5sp single-line title, 9sp single-line
+  status with marginTop 1dp); compact 26dp tabs row now a full-width segmented
+  pair (weight 1.0 each, 4dp gap, 18dp icons with 6dp compound padding);
+  controls margins 2/3/2/0; list card padding 5dp; compact 24dp bottom
+  BACK/CLOSE (80x24dp, 10.5sp) with marginTop 3dp.
+- **List viewport**: `computeResourceListHeightPx` now uses the 28dp row pitch
+  (26dp row + 2dp margin) and compact fixed overhead of 151dp below the 66dp
+  panel offset plus 4dp bottom reserve, clamped to 3–7 rows (5 rows at 360dp,
+  6 at ~393dp, 7 on >=412dp), with the dp(124) fallback preserved.
+- **Toolbars**: both tabs use 24dp-tall compact buttons (10.5sp, 6dp padding,
+  zero min width/height) with 3dp marginBottom. CARS fixes GIVE ALL 64dp,
+  REVOKE ALL 76dp, PREV/NEXT 38dp, 2dp margins, and a 9sp single-line
+  ellipsized weighted page label. UPGRADES uses proportional weights 0.82 /
+  0.88 / 1.15 / 1.22 with an extra 8dp gap after ZERO ALL to separate the
+  selected-car group from the all-cars group.
+- **Rows**: CARS/UPGRADES rows share the compact 26dp height, radius 7, 2dp
+  bottom margin. CARS icons 17dp, names 11sp, 46x18dp status pills at 8.5sp.
+  UPGRADES rows use a 1dp-stroke dark gradient, 8/5/1/1dp padding, 17dp icons,
+  11sp single-line ellipsized names, 50x18dp level pills at 8.5sp, and compact
+  21dp-tall MAX (46dp) / 0 (34dp) buttons at 10sp with 4dp spacing.
+
+### v38 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: (recorded after final build)
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
 ## Current native hooks / patches
