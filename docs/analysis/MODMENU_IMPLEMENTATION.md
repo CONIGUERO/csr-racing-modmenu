@@ -1102,7 +1102,7 @@ knob remains clipped from `btn_black_normal` (with a dark outline). Size
 
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: (recorded after final build)
+- SHA-256: `767681f68f09e5b802a1230e040abb8459d97629012099594e396be47f2325d7`
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
 ## Current native hooks / patches
