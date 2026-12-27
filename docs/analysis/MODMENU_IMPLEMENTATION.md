@@ -1,13 +1,14 @@
-# CSR Racing 5.1.5 — Mod Menu Implementation (latest: v34)
+# CSR Racing 5.1.5 — Mod Menu Implementation (latest: v35)
 
-> **Where to start:** The latest build is **v34**, which ports the mod menu UI
-> from hand-written smali to Java source (`modmenu/src/com/bossalien/racer01/ModMenu.java`)
-> while preserving the v33 game-GUI skin and behavior. Version history below is
-> ordered chronologically from **v2 (oldest)** to **v34 (newest)**; where
+> **Where to start:** The latest build is **v35**, which redesigns the toggle
+> switch artwork (OFF track matches the pressed BACK button gradient from
+> `menuback.jpg`, ON is the matching cyan/blue counterpart); the v34 Java
+> source/UI port and build flow remain current. Version history below is
+> ordered chronologically from **v2 (oldest)** to **v35 (newest)**; where
 > recorded, each version's artifacts follow its changes. (v3/v4 fix notes are in
 > the **Startup crash fix** and **Final artifacts (v4)** sections.) The detailed
 > **v8 Instant Progress** section describes the Instant Progress feature
-> introduced in v8; v9–v34 record the fixes and UI changes built on it.
+> introduced in v8; v9–v35 record the fixes and UI changes built on it.
 > Reference sections (native hooks, build pipeline, and verification) are at the
 > end of the document and describe the current Java-source build flow.
 
@@ -1046,6 +1047,24 @@ port.
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
 - SHA-256: `03e07581e8509673d8a3b77e893f366980372f58cbf5182c52847b6f2fcad6e1`
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
+## v35 (toggle switch artwork redesign)
+
+The previous toggle switch art looked wonky: its oversized ring/halo and blurry
+glow dominated the small 46x26dp control. The OFF track now reproduces the
+pressed BACK button's vertical gradient sampled from the game HUD
+(`menuback.jpg`, `#040404` at the top to `#2e2e2e` at the bottom) with a subtle
+gunmetal bevel rim. ON is the matching dark-teal-to-cyan vertical gradient with
+a bright cyan rim. Both use smaller, cleaner dome knobs (brushed steel for OFF,
+ice-cyan for ON) with no blurry halo or oversized rim. Size, layout, and behavior
+are unchanged: the 46x26dp PNG assets are generated at 184x104px and loaded the
+same way, and the Java code is untouched.
+
+### v35 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: (recorded after final build)
 
 ## Current native hooks / patches
 

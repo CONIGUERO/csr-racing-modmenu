@@ -121,11 +121,13 @@ def _read_textures(UnityPy, data_dir: Path, wanted: set[str]):
 
 
 def _make_toggle_switch(on: bool, Image):
-    """Render the polished ON/OFF switch art (46x26dp design, 184x104px).
+    """Render the ON/OFF switch artwork at 46x26dp (184x104 px).
 
-    Recessed capsule track with a beveled gradient rim and a smoothly shaded
-    domed knob.  No inner rings or side symbols: just clean gunmetal/steel for
-    OFF and cyan/blue glass for ON.
+    The OFF track reproduces the pressed BACK button's vertical gradient from
+    the game HUD (near-black #040404 at the top to #2e2e2e at the bottom), with
+    a thin gunmetal bevel rim and a brushed-steel dome knob.  ON mirrors that
+    shading structure in the game's blue palette: a deep teal-to-cyan vertical
+    gradient with a bright cyan rim and an ice-cyan dome knob.
     """
     import math
     from PIL import ImageChops, ImageDraw, ImageFilter
@@ -133,12 +135,12 @@ def _make_toggle_switch(on: bool, Image):
     def lerp(a, b, t):
         return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(4))
 
-    def vgrad_color(stops, t):
+    def grad_at(stops, t):
         for i in range(len(stops) - 1):
             p0, c0 = stops[i]
             p1, c1 = stops[i + 1]
             if p0 <= t <= p1:
-                tt = (t - p0) / (p1 - p0) if p1 > p0 else 0
+                tt = (t - p0) / (p1 - p0) if p1 > p0 else 0.0
                 return lerp(c0, c1, tt)
         return stops[-1][1]
 
@@ -146,176 +148,175 @@ def _make_toggle_switch(on: bool, Image):
         out = Image.new("RGBA", (w, h))
         px = out.load()
         for y in range(h):
-            c = vgrad_color(stops, y / max(1, h - 1))
+            color = grad_at(stops, y / max(1, h - 1))
             for x in range(w):
-                px[x, y] = c
+                px[x, y] = color
         return out
 
-    S = 8
+    def rounded_mask(box, radius):
+        mask = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(mask).rounded_rectangle(
+            [box[0] * S, box[1] * S, box[2] * S, box[3] * S],
+            radius=radius * S, fill=255,
+        )
+        return mask
+
+    S = 12
     W, H = 46 * S, 26 * S
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 
-    tx0, ty0, tx1, ty1 = 0.6, 1.2, 45.4, 24.8
-    rad = 11.8
-    track_mask = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(track_mask).rounded_rectangle(
-        [tx0 * S, ty0 * S, tx1 * S, ty1 * S], radius=rad * S, fill=255
-    )
+    # Capsule track: 0.8dp inset horizontally, 1.0dp vertically.
+    x0, y0, x1, y1 = 0.8, 1.0, 45.2, 25.0
+    radius = 12.0
+    outer = rounded_mask((x0, y0, x1, y1), radius)
+    inner = rounded_mask((x0 + 0.95, y0 + 0.95, x1 - 0.95, y1 - 0.95),
+                         radius - 0.95)
 
-    if not on:
-        stops = [
-            (0.0, (52, 61, 74, 255)), (0.16, (30, 36, 46, 255)),
-            (0.5, (16, 19, 25, 255)), (0.82, (9, 11, 15, 255)),
-            (1.0, (4, 5, 8, 255)),
+    if on:
+        # Blue counterpart sharing OFF's dark-top -> brighter-bottom ramp.
+        track_stops = [
+            (0.0, (10, 74, 102, 255)),
+            (0.35, (18, 100, 134, 255)),
+            (0.65, (38, 144, 182, 255)),
+            (1.0, (92, 208, 244, 255)),
         ]
-        outer_top = (146, 158, 174, 235)
-        outer_bot = (58, 65, 76, 225)
-        inner_line = (1, 2, 3, 220)
+        rim_stops = [
+            (0.0, (164, 238, 255, 240)),
+            (0.45, (86, 182, 216, 235)),
+            (1.0, (30, 112, 152, 240)),
+        ]
+        inner_shadow_alpha = 35
+        inner_line = (2, 36, 54, 90)
+        knob_stops = [
+            (0.0, (238, 254, 255, 255)),
+            (0.30, (196, 243, 255, 255)),
+            (0.62, (126, 216, 246, 255)),
+            (0.86, (70, 165, 208, 255)),
+            (1.0, (38, 118, 160, 255)),
+        ]
+        knob_rim_top = (255, 255, 255, 245)
+        knob_rim_bottom = (18, 96, 136, 255)
+        knob_outline = (10, 64, 92, 255)
+        knob_highlight = 0.22
     else:
-        stops = [
-            (0.0, (74, 203, 241, 255)), (0.16, (41, 178, 226, 255)),
-            (0.5, (24, 153, 207, 255)), (0.82, (13, 106, 155, 255)),
-            (1.0, (6, 66, 104, 255)),
+        # Sampled from the pressed BACK button in the game HUD.
+        track_stops = [
+            (0.0, (4, 4, 4, 255)),
+            (0.35, (15, 15, 15, 255)),
+            (0.65, (28, 28, 28, 255)),
+            (1.0, (46, 46, 46, 255)),
         ]
-        outer_top = (175, 245, 255, 255)
-        outer_bot = (47, 171, 214, 235)
-        inner_line = (5, 55, 80, 230)
-    img = vgrad(W, H, stops).copy()
-    img.putalpha(track_mask)
+        rim_stops = [
+            (0.0, (118, 124, 132, 235)),
+            (0.45, (64, 68, 74, 215)),
+            (1.0, (30, 32, 36, 225)),
+        ]
+        inner_shadow_alpha = 70
+        inner_line = (0, 0, 0, 90)
+        knob_stops = [
+            (0.0, (214, 222, 232, 255)),
+            (0.30, (177, 187, 200, 255)),
+            (0.62, (124, 136, 151, 255)),
+            (0.86, (83, 93, 106, 255)),
+            (1.0, (58, 66, 77, 255)),
+        ]
+        knob_rim_top = (245, 249, 255, 230)
+        knob_rim_bottom = (34, 39, 46, 255)
+        knob_outline = (20, 24, 30, 255)
+        knob_highlight = 0.18
 
-    # Beveled gradient rim (outer border ring)
-    outer_mask = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(outer_mask).rounded_rectangle(
-        [tx0 * S, ty0 * S, tx1 * S, ty1 * S], radius=rad * S, fill=255
-    )
-    inner_mask = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(inner_mask).rounded_rectangle(
-        [(tx0 + 0.95) * S, (ty0 + 0.95) * S,
-         (tx1 - 0.95) * S, (ty1 - 0.95) * S],
-        radius=(rad - 0.95) * S, fill=255,
-    )
-    ring = ImageChops.subtract(outer_mask, inner_mask)
-    rim_grad = vgrad(W, H, [
-        (0.0, outer_top),
-        (0.55, lerp(outer_top, outer_bot, 0.65)),
-        (1.0, outer_bot),
-    ])
-    rim = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    rim.paste(rim_grad, (0, 0), ring)
+    # Track fill.
+    fill = vgrad(W, H, track_stops)
+    fill.putalpha(outer)
+    img = Image.alpha_composite(img, fill)
+
+    # Soft inner shadow along the top edge of the capsule.
+    shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    sp = shadow.load()
+    for y in range(H):
+        a = int(inner_shadow_alpha * max(0.0, 1.0 - (y / max(1, H - 1)) / 0.12))
+        if a:
+            for x in range(W):
+                sp[x, y] = (0, 0, 0, a)
+    shadow.putalpha(ImageChops.multiply(shadow.getchannel("A"), outer))
+    img = Image.alpha_composite(img, shadow)
+
+    # Beveled rim and thin dark inner line.
+    rim = vgrad(W, H, rim_stops)
+    rim.putalpha(ImageChops.subtract(outer, inner))
     img = Image.alpha_composite(img, rim)
 
-    # Dark inner outline just inside the rim
-    inner = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(inner).rounded_rectangle(
-        [(tx0 + 0.95) * S, (ty0 + 0.95) * S,
-         (tx1 - 0.95) * S, (ty1 - 0.95) * S],
-        radius=(rad - 0.95) * S, outline=inner_line,
-        width=max(1, int(0.45 * S)),
+    inner_line_mask = ImageChops.subtract(
+        inner,
+        rounded_mask((x0 + 1.28, y0 + 1.28, x1 - 1.28, y1 - 1.28),
+                     radius - 1.28),
     )
-    img = Image.alpha_composite(img, inner)
+    line = Image.new("RGBA", (W, H), inner_line)
+    img = Image.alpha_composite(img, Image.composite(line, Image.new(
+        "RGBA", (W, H), (0, 0, 0, 0)), inner_line_mask))
 
-    # Soft top gloss inside the track
-    gloss = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    gcol = (255, 255, 255, 34) if not on else (235, 253, 255, 92)
-    ImageDraw.Draw(gloss).rounded_rectangle(
-        [(tx0 + 2.2) * S, (ty0 + 1.5) * S,
-         (tx1 - 2.2) * S, (ty0 + 5.6) * S], radius=4 * S, fill=gcol
-    )
-    gloss = gloss.filter(ImageFilter.GaussianBlur(1.4 * S))
-    gloss.putalpha(Image.composite(
-        gloss.getchannel("A"), Image.new("L", (W, H), 0), track_mask
-    ))
-    img = Image.alpha_composite(img, gloss)
-
-    # ON outer cyan halo
-    if on:
-        glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        ImageDraw.Draw(glow).rounded_rectangle(
-            [tx0 * S, ty0 * S, tx1 * S, ty1 * S], radius=rad * S,
-            outline=(92, 226, 255, 150), width=int(1.25 * S),
-        )
-        glow = glow.filter(ImageFilter.GaussianBlur(1.6 * S))
-        img = Image.alpha_composite(glow, img)
-
-    cx, cy = (13.0 if not on else 33.0), 13.0
-    r = 9.6
-
-    # Knob drop shadow clipped to track
-    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(sh).ellipse(
-        [(cx - r - 0.4) * S, (cy - r + 1.3) * S,
-         (cx + r + 0.4) * S, (cy + r + 1.7) * S], fill=(0, 0, 0, 170)
-    )
-    sh = sh.filter(ImageFilter.GaussianBlur(1.1 * S))
-    sh_clip = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    sh_clip.paste(sh, (0, 0), track_mask)
-    img = Image.alpha_composite(img, sh_clip)
-
-    if on:
-        kg = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        ImageDraw.Draw(kg).ellipse(
-            [(cx - r - 0.4) * S, (cy - r - 0.4) * S,
-             (cx + r + 0.4) * S, (cy + r + 0.4) * S],
-            fill=(150, 242, 255, 155),
-        )
-        kg = kg.filter(ImageFilter.GaussianBlur(1.4 * S))
-        kg_clip = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        kg_clip.paste(kg, (0, 0), track_mask)
-        img = Image.alpha_composite(img, kg_clip)
-
-    # Smooth per-pixel dome shading for the knob
-    if not on:
-        tstops = [
-            (0.0, (228, 235, 243, 255)), (0.3, (176, 187, 200, 255)),
-            (0.62, (116, 128, 143, 255)), (0.85, (74, 84, 96, 255)),
-            (1.0, (44, 51, 60, 255)),
-        ]
-        ring_col = (14, 17, 21, 255)
-        hi_strength = 0.40
-    else:
-        tstops = [
-            (0.0, (225, 251, 255, 255)), (0.3, (161, 237, 255, 255)),
-            (0.62, (92, 208, 244, 255)), (0.85, (45, 164, 206, 255)),
-            (1.0, (17, 106, 148, 255)),
-        ]
-        ring_col = (8, 72, 104, 255)
-        hi_strength = 0.52
-
+    # Knob: left when OFF, right when ON.
+    cx = 33.2 if on else 12.8
+    cy = 13.0
+    r = 8.4
     R = r * S
     cxp, cyp = cx * S, cy * S
-    knob = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    kp = knob.load()
-    hx, hy = cxp - R * 0.30, cyp - R * 0.34
-    hi_col = (255, 255, 255, 255)
-    for yy in range(int(cyp - R) - 1, int(cyp + R) + 2):
-        for xx in range(int(cxp - R) - 1, int(cxp + R) + 2):
-            dx, dy = (xx - cxp) / R, (yy - cyp) / R
+
+    # Tight drop shadow clipped to the track.
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).ellipse(
+        [(cx - r - 0.2) * S, (cy - r + 0.7) * S,
+         (cx + r + 0.2) * S, (cy + r + 1.1) * S],
+        fill=(0, 0, 0, 130),
+    )
+    sh = sh.filter(ImageFilter.GaussianBlur(0.55 * S))
+    sh.putalpha(ImageChops.multiply(sh.getchannel("A"), inner))
+    img = Image.alpha_composite(img, sh)
+
+    # Per-pixel dome shading clipped to the knob circle.
+    kbody = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    kpx = kbody.load()
+    for yy in range(int(cyp - R), int(cyp + R) + 1):
+        for xx in range(int(cxp - R), int(cxp + R) + 1):
+            dx = (xx - cxp) / R
+            dy = (yy - cyp) / R
             d2 = dx * dx + dy * dy
             if d2 > 1.0:
                 continue
-            base = vgrad_color(tstops, (dy + 1.0) / 2.0)
-            hd = math.hypot((xx - hx) / R, (yy - hy) / R)
-            glow = max(0.0, 1.0 - hd / 0.95)
+            color = grad_at(knob_stops, (dy + 1.0) / 2.0)
+            hd = math.hypot(dx + 0.30, dy + 0.36)
+            glow = max(0.0, 1.0 - hd / 1.05)
             glow *= glow
             edge = max(0.0, 1.0 - math.sqrt(d2))
-            a = min(1.0, glow * hi_strength * (0.35 + 0.65 * edge))
-            c = lerp(base, hi_col, a)
-            dark = min(0.32, max(0.0, dy - 0.25) * 0.45)
-            c = lerp(c, (0, 0, 0, 255), dark)
-            kp[xx, yy] = c
+            a = min(1.0, glow * knob_highlight * (0.35 + 0.65 * edge))
+            color = lerp(color, (255, 255, 255, 255), a)
+            dark = min(0.25, max(0.0, dy - 0.3) * 0.35)
+            color = lerp(color, (0, 0, 0, 255), dark)
+            kpx[xx, yy] = color
 
-    knob_mask = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(knob_mask).ellipse(
-        [(cx - r) * S, (cy - r) * S, (cx + r) * S, (cy + r) * S], fill=255
+    kmask = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(kmask).ellipse(
+        [cxp - R, cyp - R, cxp + R, cyp + R], fill=255
     )
-    knob_clip = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    knob_clip.paste(knob, (0, 0), knob_mask)
-    img = Image.alpha_composite(img, knob_clip)
+    kbody.putalpha(kmask)
 
-    ImageDraw.Draw(img).ellipse(
-        [(cx - r) * S, (cy - r) * S, (cx + r) * S, (cy + r) * S],
-        outline=ring_col, width=max(1, int(0.85 * S)),
+    # Thin gradient rim inside the knob edge and crisp outer outline.
+    krim_mask = Image.new("L", (W, H), 0)
+    inset = R - 0.8 * S
+    ImageDraw.Draw(krim_mask).ellipse(
+        [cxp - inset, cyp - inset, cxp + inset, cyp + inset], fill=255
     )
+    krim_ring = ImageChops.subtract(kmask, krim_mask)
+    krim = vgrad(W, H, [(0.0, knob_rim_top), (1.0, knob_rim_bottom)])
+    krim.putalpha(krim_ring)
+    kout = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(kout).ellipse(
+        [cxp - R, cyp - R, cxp + R, cyp + R],
+        outline=knob_outline, width=max(1, int(0.55 * S)),
+    )
+    img = Image.alpha_composite(img, kbody)
+    img = Image.alpha_composite(img, krim)
+    img = Image.alpha_composite(img, kout)
     return img.resize((184, 104), Image.LANCZOS)
 
 def _crop(img, box):
@@ -443,8 +444,10 @@ def main() -> None:
     assets["btn_blue_pressed"].alpha_composite(flat, (7, 4))
 
     # Main-panel toggle switches (46x26dp).  Dedicated clean switch design:
-    # recessed gunmetal/cyan capsule track with a beveled rim and smooth
-    # steel/blue-glass dome knob (no inner rings or side symbols).
+    # OFF reproduces the pressed BACK button's dark vertical gradient
+    # (#040404 -> #2e2e2e) with a beveled gunmetal rim and brushed-steel dome
+    # knob; ON is the matching cyan/blue counterpart with bright cyan rim and
+    # ice-cyan dome knob.
     assets["toggle_off"] = _make_toggle_switch(False, Image)
     assets["toggle_on"] = _make_toggle_switch(True, Image)
 
