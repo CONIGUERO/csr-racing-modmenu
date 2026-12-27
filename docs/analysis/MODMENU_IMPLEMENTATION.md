@@ -1215,7 +1215,7 @@ frame. `ModMenu.handleTouch` now avoids that per-frame cost:
 
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: (recorded after final build)
+- SHA-256: `c38b915c1d59d3ebaf0454c1b2a92bd7fadbc69872c900bbf9dd4414317fc476`
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
 ## Current native hooks / patches
