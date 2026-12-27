@@ -33,8 +33,10 @@ base APK  ──►  disassemble classes.dex
 - **Game-GUI skin** — built at runtime from assets extracted from the supplied
   base APK at build time: black/blue 9-patch game button skins sliced from
   `GUIFast_SmallStuff_Tint` (normal/pressed states via `StateListDrawable`),
-  ON/OFF toggle switches (OFF dark gradient matched to the game's pressed
-  BACK button, ON matching cyan/blue counterpart), carbon-fibre header strip, CSR
+  ON/OFF toggle switches (tracks use the OFF dark gradient matched to the
+  game's pressed BACK button and ON matching cyan/blue counterpart; knobs are
+  clipped from the unpressed black (OFF) and blue (ON) game button textures),
+  carbon-fibre header strip, CSR
   logo, red X close badge, and the game's fuel, nitrous, shift, daily-battle,
   win, car and upgrade icons, including 7 upgrade category icons
 - **Per-app language override** (`SET LANGUAGE`) — choose System default or one

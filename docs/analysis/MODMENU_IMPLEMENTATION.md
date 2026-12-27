@@ -1,16 +1,18 @@
-# CSR Racing 5.1.5 — Mod Menu Implementation (latest: v35)
+# CSR Racing 5.1.5 — Mod Menu Implementation (latest: v36)
 
-> **Where to start:** The latest build is **v35**, which redesigns the toggle
-> switch artwork (OFF track matches the pressed BACK button gradient from
-> `menuback.jpg`, ON is the matching cyan/blue counterpart); the v34 Java
-> source/UI port and build flow remain current. Version history below is
-> ordered chronologically from **v2 (oldest)** to **v35 (newest)**; where
-> recorded, each version's artifacts follow its changes. (v3/v4 fix notes are in
-> the **Startup crash fix** and **Final artifacts (v4)** sections.) The detailed
-> **v8 Instant Progress** section describes the Instant Progress feature
-> introduced in v8; v9–v35 record the fixes and UI changes built on it.
-> Reference sections (native hooks, build pipeline, and verification) are at the
-> end of the document and describe the current Java-source build flow.
+> **Where to start:** The latest build is **v36**, whose toggle knobs now use
+> the unpressed black (OFF) and blue (ON) game button textures (glossy
+> silver/black and glossy cyan/blue); the v35 track gradients (OFF matches the
+> pressed BACK button gradient from `menuback.jpg`, ON is the matching cyan/blue
+> counterpart) and the v34 Java source/UI port and build flow remain current.
+> Version history below is ordered chronologically from **v2 (oldest)** to
+> **v36 (newest)**; where recorded, each version's artifacts follow its changes.
+> (v3/v4 fix notes are in the **Startup crash fix** and **Final artifacts (v4)**
+> sections.) The detailed **v8 Instant Progress** section describes the Instant
+> Progress feature introduced in v8; v9–v36 record the fixes and UI changes
+> built on it. Reference sections (native hooks, build pipeline, and
+> verification) are at the end of the document and describe the current
+> Java-source build flow.
 
 ## v2 corrections
 
@@ -1065,6 +1067,23 @@ same way, and the Java code is untouched.
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
 - SHA-256: `07d3baba991683dee374bb18bbfa280dfd3112d71126e4ae960deea7095610ca`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
+## v36 (toggle knobs use unpressed button textures)
+
+`switchpills.jpg` showed the previous custom dome knobs still looked off next to
+the game's own artwork. The knobs are now filled by clipping each unpressed
+button's central vertical texture strip into the knob circle: `btn_black_normal`
+for OFF (glossy silver top -> black bottom) and `btn_blue_normal` for ON (bright
+cyan gloss -> blue), with a crisp circular outline and tight drop shadow. The
+track artwork stays as v35 (pressed BACK gradient OFF / cyan counterpart ON).
+Size, layout, and behavior are unchanged, and the Java code is untouched.
+
+### v36 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: (recorded after final build)
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
 ## Current native hooks / patches

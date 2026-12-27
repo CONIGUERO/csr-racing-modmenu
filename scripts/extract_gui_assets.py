@@ -120,16 +120,16 @@ def _read_textures(UnityPy, data_dir: Path, wanted: set[str]):
 
 
 
-def _make_toggle_switch(on: bool, Image):
+def _make_toggle_switch(on: bool, Image, button_img):
     """Render the ON/OFF switch artwork at 46x26dp (184x104 px).
 
     The OFF track reproduces the pressed BACK button's vertical gradient from
-    the game HUD (near-black #040404 at the top to #2e2e2e at the bottom), with
-    a thin gunmetal bevel rim and a brushed-steel dome knob.  ON mirrors that
-    shading structure in the game's blue palette: a deep teal-to-cyan vertical
-    gradient with a bright cyan rim and an ice-cyan dome knob.
+    the game HUD (near-black #040404 at the top to #2e2e2e at the bottom); ON
+    mirrors it in the game's blue palette.  The circular knobs are clipped
+    from the unpressed game button textures: the glossy black/silver
+    ``btn_black_normal`` for OFF and the glossy cyan ``btn_blue_normal`` for
+    ON, so their gradient and gloss match the panel buttons exactly.
     """
-    import math
     from PIL import ImageChops, ImageDraw, ImageFilter
 
     def lerp(a, b, t):
@@ -187,17 +187,7 @@ def _make_toggle_switch(on: bool, Image):
         ]
         inner_shadow_alpha = 35
         inner_line = (2, 36, 54, 90)
-        knob_stops = [
-            (0.0, (238, 254, 255, 255)),
-            (0.30, (196, 243, 255, 255)),
-            (0.62, (126, 216, 246, 255)),
-            (0.86, (70, 165, 208, 255)),
-            (1.0, (38, 118, 160, 255)),
-        ]
-        knob_rim_top = (255, 255, 255, 245)
-        knob_rim_bottom = (18, 96, 136, 255)
-        knob_outline = (10, 64, 92, 255)
-        knob_highlight = 0.22
+        knob_outline = (8, 58, 86, 255)
     else:
         # Sampled from the pressed BACK button in the game HUD.
         track_stops = [
@@ -213,17 +203,7 @@ def _make_toggle_switch(on: bool, Image):
         ]
         inner_shadow_alpha = 70
         inner_line = (0, 0, 0, 90)
-        knob_stops = [
-            (0.0, (214, 222, 232, 255)),
-            (0.30, (177, 187, 200, 255)),
-            (0.62, (124, 136, 151, 255)),
-            (0.86, (83, 93, 106, 255)),
-            (1.0, (58, 66, 77, 255)),
-        ]
-        knob_rim_top = (245, 249, 255, 230)
-        knob_rim_bottom = (34, 39, 46, 255)
-        knob_outline = (20, 24, 30, 255)
-        knob_highlight = 0.18
+        knob_outline = (10, 11, 13, 255)
 
     # Track fill.
     fill = vgrad(W, H, track_stops)
@@ -267,55 +247,36 @@ def _make_toggle_switch(on: bool, Image):
     ImageDraw.Draw(sh).ellipse(
         [(cx - r - 0.2) * S, (cy - r + 0.7) * S,
          (cx + r + 0.2) * S, (cy + r + 1.1) * S],
-        fill=(0, 0, 0, 130),
+        fill=(0, 0, 0, 140),
     )
     sh = sh.filter(ImageFilter.GaussianBlur(0.55 * S))
     sh.putalpha(ImageChops.multiply(sh.getchannel("A"), inner))
     img = Image.alpha_composite(img, sh)
 
-    # Per-pixel dome shading clipped to the knob circle.
-    kbody = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    kpx = kbody.load()
-    for yy in range(int(cyp - R), int(cyp + R) + 1):
-        for xx in range(int(cxp - R), int(cxp + R) + 1):
-            dx = (xx - cxp) / R
-            dy = (yy - cyp) / R
-            d2 = dx * dx + dy * dy
-            if d2 > 1.0:
-                continue
-            color = grad_at(knob_stops, (dy + 1.0) / 2.0)
-            hd = math.hypot(dx + 0.30, dy + 0.36)
-            glow = max(0.0, 1.0 - hd / 1.05)
-            glow *= glow
-            edge = max(0.0, 1.0 - math.sqrt(d2))
-            a = min(1.0, glow * knob_highlight * (0.35 + 0.65 * edge))
-            color = lerp(color, (255, 255, 255, 255), a)
-            dark = min(0.25, max(0.0, dy - 0.3) * 0.35)
-            color = lerp(color, (0, 0, 0, 255), dark)
-            kpx[xx, yy] = color
+    # Clip the unpressed button's central texture strip into the knob circle.
+    alpha = button_img.getchannel("A")
+    bbox = alpha.point(lambda a: 255 if a > 240 else 0).getbbox()
+    left, top, right, bottom = bbox if bbox else (0, 0, *button_img.size)
+    body_w = right - left
+    strip_w = max(1, int(round(body_w * 0.45)))
+    strip_l = left + (body_w - strip_w) // 2
+    strip = button_img.crop((strip_l, top, strip_l + strip_w, bottom))
+    square = strip.resize((int(2 * R), int(2 * R)), Image.LANCZOS)
 
     kmask = Image.new("L", (W, H), 0)
     ImageDraw.Draw(kmask).ellipse(
         [cxp - R, cyp - R, cxp + R, cyp + R], fill=255
     )
-    kbody.putalpha(kmask)
+    knob = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    knob.paste(square, (int(cxp - R), int(cyp - R)))
+    knob.putalpha(ImageChops.multiply(knob.getchannel("A"), kmask))
 
-    # Thin gradient rim inside the knob edge and crisp outer outline.
-    krim_mask = Image.new("L", (W, H), 0)
-    inset = R - 0.8 * S
-    ImageDraw.Draw(krim_mask).ellipse(
-        [cxp - inset, cyp - inset, cxp + inset, cyp + inset], fill=255
-    )
-    krim_ring = ImageChops.subtract(kmask, krim_mask)
-    krim = vgrad(W, H, [(0.0, knob_rim_top), (1.0, knob_rim_bottom)])
-    krim.putalpha(krim_ring)
     kout = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     ImageDraw.Draw(kout).ellipse(
         [cxp - R, cyp - R, cxp + R, cyp + R],
-        outline=knob_outline, width=max(1, int(0.55 * S)),
+        outline=knob_outline, width=max(1, int(0.6 * S)),
     )
-    img = Image.alpha_composite(img, kbody)
-    img = Image.alpha_composite(img, krim)
+    img = Image.alpha_composite(img, knob)
     img = Image.alpha_composite(img, kout)
     return img.resize((184, 104), Image.LANCZOS)
 
@@ -443,13 +404,13 @@ def main() -> None:
     assets["btn_blue_pressed"] = Image.new("RGBA", (48, 80), (0, 0, 0, 0))
     assets["btn_blue_pressed"].alpha_composite(flat, (7, 4))
 
-    # Main-panel toggle switches (46x26dp).  Dedicated clean switch design:
-    # OFF reproduces the pressed BACK button's dark vertical gradient
-    # (#040404 -> #2e2e2e) with a beveled gunmetal rim and brushed-steel dome
-    # knob; ON is the matching cyan/blue counterpart with bright cyan rim and
-    # ice-cyan dome knob.
-    assets["toggle_off"] = _make_toggle_switch(False, Image)
-    assets["toggle_on"] = _make_toggle_switch(True, Image)
+    # Main-panel toggle switches (46x26dp).  The tracks keep the v35
+    # pressed-BACK/cyan gradients (OFF dark #040404 -> #2e2e2e, ON matching
+    # cyan/blue counterpart), while the circular knobs are clipped from the
+    # unpressed button textures: glossy silver/black btn_black_normal for OFF
+    # and glossy cyan/blue btn_blue_normal for ON.
+    assets["toggle_off"] = _make_toggle_switch(False, Image, assets["btn_black_normal"])
+    assets["toggle_on"] = _make_toggle_switch(True, Image, assets["btn_blue_normal"])
 
     # Main menu row icons
     assets["icon_fuel"] = _square(
