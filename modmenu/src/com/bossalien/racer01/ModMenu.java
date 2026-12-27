@@ -96,6 +96,9 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
     private float startX;
     private float startY;
     private boolean dragging;
+    private float dragMaxX;
+    private float dragMaxY;
+    private boolean dragClampValid;
     private int touchSlop;
     private LinearLayout resourcePanel;
     private LinearLayout resourceHeader;
@@ -1994,10 +1997,29 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
             this.downRawX = event.getRawX();
             this.downRawY = event.getRawY();
             this.dragging = false;
+            this.dragClampValid = false;
             Activity activity = this.activity;
             this.touchSlop = activity != null
                     ? ViewConfiguration.get(activity).getScaledTouchSlop()
                     : 8;
+            if (activity != null) {
+                DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
+                if (metrics != null) {
+                    int targetWidth = getDragWidth(target);
+                    int targetHeight = getDragHeight(target);
+                    float maxX = metrics.widthPixels - targetWidth;
+                    if (maxX < 0.0f) {
+                        maxX = 0.0f;
+                    }
+                    float maxY = metrics.heightPixels - targetHeight;
+                    if (maxY < 0.0f) {
+                        maxY = 0.0f;
+                    }
+                    this.dragMaxX = maxX;
+                    this.dragMaxY = maxY;
+                    this.dragClampValid = true;
+                }
+            }
             return true;
         }
         if (action == MotionEvent.ACTION_MOVE) {
@@ -2008,33 +2030,24 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
                     return true;
                 }
                 this.dragging = true;
+                if (isHeader) {
+                    target.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                }
             }
             float newX = this.startX + dx;
             float newY = this.startY + dy;
-            Activity activity = this.activity;
-            if (activity != null) {
-                DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
-                int targetWidth = getDragWidth(target);
-                int targetHeight = getDragHeight(target);
-                float maxX = metrics.widthPixels - targetWidth;
-                if (maxX < 0.0f) {
-                    maxX = 0.0f;
-                }
+            if (this.dragClampValid) {
                 if (newX < 0.0f) {
                     newX = 0.0f;
                 }
-                if (newX > maxX) {
-                    newX = maxX;
-                }
-                float maxY = metrics.heightPixels - targetHeight;
-                if (maxY < 0.0f) {
-                    maxY = 0.0f;
+                if (newX > this.dragMaxX) {
+                    newX = this.dragMaxX;
                 }
                 if (newY < 0.0f) {
                     newY = 0.0f;
                 }
-                if (newY > maxY) {
-                    newY = maxY;
+                if (newY > this.dragMaxY) {
+                    newY = this.dragMaxY;
                 }
             }
             target.setX(newX);
@@ -2045,14 +2058,22 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
             return true;
         }
         if (action == MotionEvent.ACTION_UP) {
+            if (this.dragging && isHeader) {
+                target.setLayerType(View.LAYER_TYPE_NONE, null);
+            }
             if (!this.dragging && !isHeader) {
                 view.performClick();
             }
             this.dragging = false;
+            this.dragClampValid = false;
             return true;
         }
         if (action == MotionEvent.ACTION_CANCEL) {
+            if (this.dragging && isHeader) {
+                target.setLayerType(View.LAYER_TYPE_NONE, null);
+            }
             this.dragging = false;
+            this.dragClampValid = false;
             return true;
         }
         return false;

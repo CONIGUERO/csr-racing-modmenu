@@ -1,17 +1,19 @@
-# CSR Racing 5.1.5 — Mod Menu Implementation (latest: v39)
+# CSR Racing 5.1.5 — Mod Menu Implementation (latest: v40)
 
-> **Where to start:** The latest build is **v39**, which adds title-bar window
-> dragging: the main MOD MENU panel and the Resource Manager panel can each be
-> dragged independently by their carbon-fibre header bars and are clamped to the
-> screen (the close `×` remains tappable; the floating `MOD` button still drags
-> and repositions panels below it as before). The v38 Resource Manager layout,
+> **Where to start:** The latest build is **v40**, which optimizes title-bar
+> window drag smoothness: when a header drag actually starts on the main MOD
+> MENU or Resource Manager panel, that panel is promoted to a hardware layer
+> only while the drag is active and restored to normal rendering on UP/CANCEL;
+> the drag clamp bounds are cached once per gesture instead of recomputing panel
+> size and `DisplayMetrics` on every MOVE; the floating `MOD` button drag path
+> is unchanged. The v39 title-bar window dragging, v38 Resource Manager layout,
 > v37 ON-toggle track/knob artwork, v34 Java source/UI port, and build flow
 > remain current.
 > Version history below is ordered chronologically from **v2 (oldest)** to
-> **v39 (newest)**; where recorded, each version's artifacts follow its changes.
+> **v40 (newest)**; where recorded, each version's artifacts follow its changes.
 > (v3/v4 fix notes are in the **Startup crash fix** and **Final artifacts (v4)**
 > sections.) The detailed **v8 Instant Progress** section describes the Instant
-> Progress feature introduced in v8; v9–v39 record the fixes and UI changes
+> Progress feature introduced in v8; v9–v40 record the fixes and UI changes
 > built on it. Reference sections (native hooks, build pipeline, and
 > verification) are at the end of the document and describe the current
 > Java-source build flow.
@@ -1177,6 +1179,43 @@ actions, tags, config, or native code:
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
 - SHA-256: `520136c55ea3e12bd513fba8ba273175a814e78e2e18e8d9f4a738d732d18adb`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
+## v40 (smooth title-bar window dragging)
+
+After v39, dragging the floating `MOD` button stayed buttery smooth while
+dragging a window/panel by its title bar was noticeably slow with poor refresh
+rate. The MOD MENU and Resource Manager panels are large, complex views with
+many child views, drawables and icons; translating the full panel with
+`setX/setY` on every `ACTION_MOVE` caused it to be re-rendered/composited each
+frame. `ModMenu.handleTouch` now avoids that per-frame cost:
+
+- **Cached clamp bounds**: `ACTION_DOWN` computes the drag clamp limits
+  (`widthPixels - targetWidth`, `heightPixels - targetHeight`, each clamped to
+  `>= 0`) once per gesture from the resolved target's `getDragWidth` /
+  `getDragHeight` and the current `DisplayMetrics`, storing them in
+  `dragMaxX` / `dragMaxY` with `dragClampValid = true` (or false when no
+  activity/metrics are available). `ACTION_MOVE` reuses those cached bounds
+  instead of recomputing target size and display metrics every frame, while
+  clamping `newX` / `newY` identically to v39.
+- **Hardware layer only during an active header drag**: when a header drag
+  actually begins (the first `ACTION_MOVE` that exceeds touch slop and sets
+  `dragging = true`), the dragged panel target is promoted with
+  `setLayerType(View.LAYER_TYPE_HARDWARE, null)` so translation is composited
+  smoothly. On `ACTION_UP` / `ACTION_CANCEL` after an active header drag, it is
+  restored with `setLayerType(View.LAYER_TYPE_NONE, null)`, triggering a clean
+  redraw back to normal rendering.
+- **Unchanged paths**: the floating `MOD` button never receives layer changes,
+  keeps tap `performClick()` behavior and still repositions panels below it;
+  simple header taps that never exceed touch slop never allocate a layer;
+  layout, positions, clamping, visuals, tags, native code and the `onTouch`
+  `try/catch Throwable` wrapper are untouched.
+
+### v40 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: (recorded after final build)
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
 ## Current native hooks / patches
