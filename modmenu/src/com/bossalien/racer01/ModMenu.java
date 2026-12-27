@@ -55,7 +55,7 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
     private static String[] LABELS = {
             "Infinite Fuel",
             "Unlimited Super Nitrous",
-            "Auto Perfect Shift",
+            "Auto Perfect Shift + Start",
             "Fix Daily Battle"
     };
     private static int[] IDS = {0, 3, 4, 6};

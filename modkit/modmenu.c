@@ -1764,7 +1764,7 @@ static int rm_dispatch_sync(int op, int a0, int a1, int *out_result) {
 /* ------------------------------------------------------------------ */
 static ModHook h_spend_fuel, h_get_fuel;
 static ModHook h_get_account, h_get_boost_used;
-static ModHook h_calc_rating;
+static ModHook h_calc_rating, h_engine_update, h_main_countdown;
 static ModHook h_car_select_update, h_screen_manager_late_update;
 static ModHook h_event_panel_selected, h_map_activate, h_map_deactivate, h_map_event_selected;
 
@@ -1908,6 +1908,133 @@ static void hook_calc_rating(void *gcl) {
     ((GearUpFn)(g_base + 0x7f6a68u))(gcl, (uint64_t)(new_gear == 1), 0);
 }
 
+/* --- Auto perfect start (part of the Auto Perfect Shift flag) -------
+ * The race countdown freezes after "1" has finished displaying and only
+ * proceeds to GO once the human car's rev needle is inside the perfect
+ * launch band computed by GearChangeLogic.CalculateForLaunch:
+ *   GCL+0x4c normalised RPM
+ *   GCL+0x5c perfect launch band start
+ *   GCL+0x60 perfect launch band end
+ * Returning -1 means state unknown / not in neutral: callers fail open so
+ * the countdown can never deadlock when the car is unavailable. */
+static int human_car_in_perfect_launch_band(void) {
+    uintptr_t human = get_local_human_car(g_base);
+    if (human < 0x10000u || (human & 7u)) return -1;
+    char *car = (char *)human;
+    void *gearbox = *(void **)(car + 0x40);
+    void *gcl = *(void **)(car + 0x50);
+    if (!gearbox || !gcl) return -1;
+    if (*(int32_t *)((char *)gearbox + 0x28) != 0) return -1;
+    float n = *(float *)((char *)gcl + 0x4c);
+    float pstart = *(float *)((char *)gcl + 0x5c);
+    float pend = *(float *)((char *)gcl + 0x60);
+    if (!(pend > pstart)) return -1;
+    return (n >= pstart && n <= pend) ? 1 : 0;
+}
+
+static float game_delta_time(void) {
+    typedef float (*DeltaTimeFn)(uint64_t, uint64_t);
+    return ((DeltaTimeFn)il2_fn(0x112906cu))(0, 0);
+}
+
+/* MainRaceCountdown.Update (0x770bf0): state (+0x14) == 2 and count (+0x1c)
+ * == 0 is the transition after "1" was shown and before GO. Hold the timer
+ * just below the per-number display duration (RaceCentreMessaging+0x6c)
+ * while the rev needle is outside the perfect launch band. */
+static void (*volatile orig_main_countdown_update)(void *);
+static int g_countdown_holding = 0;
+
+static void countdown_set_text_enabled(void *rcm, int enabled) {
+    if (!rcm) return;
+    typedef void (*SetEnabledFn)(void *, uint64_t, uint64_t);
+    ((SetEnabledFn)il2_fn(0x89cb1cu))(rcm, (uint64_t)(enabled ? 1 : 0), 0);
+}
+
+static void hook_main_countdown_update(void *self) {
+    void (*orig)(void *) =
+        __atomic_load_n(&orig_main_countdown_update, __ATOMIC_ACQUIRE);
+    int holding = 0;
+    void *rcm = self ? *(void **)((char *)self + 0x20) : NULL;
+    if (flag_on(FLAG_AUTO_SHIFT) && self) {
+        char *md = (char *)self;
+        int state = *(int32_t *)(md + 0x14);
+        int count = *(int32_t *)(md + 0x1c);
+        if (state == 2 && count == 0 && rcm) {
+            float duration = *(float *)((char *)rcm + 0x6c);
+            float dt = game_delta_time();
+            if (dt < 0.0f) dt = 0.0f;
+            float timer = *(float *)(md + 0x10);
+            if (duration > 0.0f && timer + dt > duration) {
+                if (human_car_in_perfect_launch_band() == 0) {
+                    /* After "1" has finished displaying, keep the countdown
+                     * frozen (with the number text hidden) until the rev
+                     * needle enters the perfect launch band. */
+                    float hold = duration - dt - 0.0005f;
+                    if (hold < 0.0f) hold = 0.0f;
+                    *(float *)(md + 0x10) = hold;
+                    holding = 1;
+                }
+            }
+        }
+    }
+    if (holding) {
+        if (!g_countdown_holding) {
+            g_countdown_holding = 1;
+            LOGI("perfect start: countdown held until rev is in perfect band");
+        }
+        countdown_set_text_enabled(rcm, 0);
+    } else if (g_countdown_holding) {
+        g_countdown_holding = 0;
+        countdown_set_text_enabled(rcm, 1);
+        LOGI("perfect start: rev in perfect band, proceeding to GO");
+    }
+    if (orig) orig(self);
+}
+
+/* Engine.OrderedUpdate (0x5d4344): when the race is live (CarPhysics+0xdc
+ * ableToStart, set by the GO RaceStarted event) and the human car is still in
+ * neutral with the needle in the perfect launch band, perform the same
+ * neutral-to-first-gear launch sequence as a player upshift. Running before
+ * the original engine update lets Engine.OrderedUpdate trigger the launch on
+ * the same physics frame. */
+static void (*volatile orig_engine_ordered_update)(void *);
+
+static void hook_engine_ordered_update(void *engine) {
+    void (*orig)(void *) =
+        __atomic_load_n(&orig_engine_ordered_update, __ATOMIC_ACQUIRE);
+    if (flag_on(FLAG_AUTO_SHIFT) && engine) {
+        char *e = (char *)engine;
+        char *car = *(char **)(e + 0x20);
+        uintptr_t human = get_local_human_car(g_base);
+        if (car && human >= 0x10000u && !(human & 7u) &&
+            (uintptr_t)car == human && *(uint8_t *)(car + 0xdc)) {
+            void *gearbox = *(void **)(car + 0x40);
+            void *gcl = *(void **)(car + 0x50);
+            if (gearbox && gcl &&
+                *(int32_t *)((char *)gearbox + 0x28) == 0) {
+                float n = *(float *)((char *)gcl + 0x4c);
+                float pstart = *(float *)((char *)gcl + 0x5c);
+                float pend = *(float *)((char *)gcl + 0x60);
+                if (pend > pstart && n >= pstart && n <= pend) {
+                    typedef uint64_t (*GearShiftUpFn)(void *, uint64_t);
+                    if (((GearShiftUpFn)(g_base + 0x7f4118u))(gearbox, 0) & 1u) {
+                        /* Match CalculateLaunchGearRating's PerfectLaunch
+                         * value (3) so GearUp records DidGreatLaunch. */
+                        *(int32_t *)((char *)gcl + 0x28) = 3;
+                        typedef void (*SetBustingFn)(void *, uint64_t, uint64_t);
+                        ((SetBustingFn)(g_base + 0x5d3c9cu))(engine, 0, 0);
+                        int new_gear = *(int32_t *)((char *)gearbox + 0x28);
+                        typedef void (*GearUpFn)(void *, uint64_t, uint64_t);
+                        ((GearUpFn)(g_base + 0x7f6a68u))
+                            (gcl, (uint64_t)(new_gear == 1), 0);
+                    }
+                }
+            }
+        }
+    }
+    if (orig) orig(engine);
+}
+
 /* --- Main map / selected event tracking ----------------------------
  * Hooks run on the Unity main thread. Store selected map/event objects via
  * strong GC handles so the fallback cannot dereference a collected/moved
@@ -2016,6 +2143,8 @@ static void install_hooks(void) {
         { &h_get_account,      0x6abf78u, (void *)hook_get_account,      (void **)&orig_get_account,      "UserManager.get_currentAccount" },
         { &h_get_boost_used,   0x611230u, (void *)hook_get_boost_used,   (void **)&orig_get_boost_used,   "PlayerProfile.get_BoostNitrousUsed" },
         { &h_calc_rating,      0x7f6308u, (void *)hook_calc_rating,      (void **)&orig_calc_rating,      "GearChangeLogic.CalculateChangeGearRating" },
+        { &h_engine_update,    0x5d4344u, (void *)hook_engine_ordered_update, (void **)&orig_engine_ordered_update, "Engine.OrderedUpdate" },
+        { &h_main_countdown,   0x770bf0u, (void *)hook_main_countdown_update, (void **)&orig_main_countdown_update, "MainRaceCountdown.Update" },
         { &h_car_select_update, 0x74fc0cu, (void *)hook_car_select_update, (void **)&orig_car_select_update, "CarSelectScreen.Update" },
         { &h_event_panel_selected, 0x8c2994u, (void *)hook_event_pane_selected, (void **)&orig_event_pane_selected, "EventPane.OnEventSelected" },
         { &h_map_activate,        0x72e47cu, (void *)hook_map_activate,        (void **)&orig_map_activate,        "CareerModeMapScreen.OnActivate" },

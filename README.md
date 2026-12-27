@@ -21,7 +21,11 @@ base APK  ──►  disassemble classes.dex
 
 - **Infinite Fuel**
 - **Unlimited Super Nitrous**
-- **Auto Perfect Shift**
+- **Auto Perfect Shift + Start** — auto-upshifts at the perfect RPM and adds a
+  perfect start: after the race countdown shows `3`, `2`, `1` and `1` clears,
+  the countdown freezes before `GO!` until the rev needle is in the perfect
+  launch band, then proceeds to `GO!` and launches from neutral with a perfect
+  launch
 - **Instant Progress** (action button) — checks the currently selected event on the
   main map (career, crew race, daily battle, special events, crew leaders, bosses,
   World Tour pins) and awards a win through the game's own completion path, including
