@@ -1176,7 +1176,7 @@ actions, tags, config, or native code:
 
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: (recorded after final build)
+- SHA-256: `520136c55ea3e12bd513fba8ba273175a814e78e2e18e8d9f4a738d732d18adb`
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
 ## Current native hooks / patches
