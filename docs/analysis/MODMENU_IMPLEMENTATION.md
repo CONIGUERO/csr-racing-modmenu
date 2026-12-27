@@ -1064,7 +1064,8 @@ same way, and the Java code is untouched.
 
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: (recorded after final build)
+- SHA-256: `07d3baba991683dee374bb18bbfa280dfd3112d71126e4ae960deea7095610ca`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
 ## Current native hooks / patches
 
