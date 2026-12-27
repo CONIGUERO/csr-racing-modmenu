@@ -1083,7 +1083,7 @@ Size, layout, and behavior are unchanged, and the Java code is untouched.
 
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: (recorded after final build)
+- SHA-256: `fc3e85c4a1432eac4921e926f80d226fa1e2950c3beb43be8fce56636f6ce85e`
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
 ## Current native hooks / patches
