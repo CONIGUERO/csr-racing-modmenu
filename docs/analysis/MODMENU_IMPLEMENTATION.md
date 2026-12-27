@@ -1123,7 +1123,7 @@ skins, fonts, icons, tags, config, native signatures, or click behavior:
 - **List viewport**: `computeResourceListHeightPx` now uses the 28dp row pitch
   (26dp row + 2dp margin) and compact fixed overhead of 151dp below the 66dp
   panel offset plus 4dp bottom reserve, clamped to 3–7 rows (5 rows at 360dp,
-  6 at ~393dp, 7 on >=412dp), with the dp(124) fallback preserved.
+  6 at ~393dp, 7 on >=415dp), with the dp(124) fallback preserved.
 - **Toolbars**: both tabs use 24dp-tall compact buttons (10.5sp, 6dp padding,
   zero min width/height) with 3dp marginBottom. CARS fixes GIVE ALL 64dp,
   REVOKE ALL 76dp, PREV/NEXT 38dp, 2dp margins, and a 9sp single-line
@@ -1140,7 +1140,7 @@ skins, fonts, icons, tags, config, native signatures, or click behavior:
 
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
-- SHA-256: (recorded after final build)
+- SHA-256: `9133289839d6f9435a7855689e39262d47610cd792e022d04eb5fed4959d086a`
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
 ## Current native hooks / patches
