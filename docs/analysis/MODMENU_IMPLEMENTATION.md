@@ -1,18 +1,17 @@
-# CSR Racing 5.1.5 — Mod Menu Implementation (latest: v38)
+# CSR Racing 5.1.5 — Mod Menu Implementation (latest: v39)
 
-> **Where to start:** The latest build is **v38**, which reworks the Resource
-> Manager layout (visual evidence: `upcropped.jpg`): compact header/tabs/toolbars,
-> full-width segmented tabs, a larger list viewport showing 5–7 rows, cleaner
-> compact upgrade rows with 1dp borders and proportionally sized MAX/0 buttons,
-> grouped toolbar actions, and wider alignment — while keeping the existing
-> style/palette/game button skins/fonts/icons/tag routing/behavior intact. The
+> **Where to start:** The latest build is **v39**, which adds title-bar window
+> dragging: the main MOD MENU panel and the Resource Manager panel can each be
+> dragged independently by their carbon-fibre header bars and are clamped to the
+> screen (the close `×` remains tappable; the floating `MOD` button still drags
+> and repositions panels below it as before). The v38 Resource Manager layout,
 > v37 ON-toggle track/knob artwork, v34 Java source/UI port, and build flow
 > remain current.
 > Version history below is ordered chronologically from **v2 (oldest)** to
-> **v38 (newest)**; where recorded, each version's artifacts follow its changes.
+> **v39 (newest)**; where recorded, each version's artifacts follow its changes.
 > (v3/v4 fix notes are in the **Startup crash fix** and **Final artifacts (v4)**
 > sections.) The detailed **v8 Instant Progress** section describes the Instant
-> Progress feature introduced in v8; v9–v38 record the fixes and UI changes
+> Progress feature introduced in v8; v9–v39 record the fixes and UI changes
 > built on it. Reference sections (native hooks, build pipeline, and
 > verification) are at the end of the document and describe the current
 > Java-source build flow.
@@ -1141,6 +1140,43 @@ skins, fonts, icons, tags, config, native signatures, or click behavior:
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
 - SHA-256: `9133289839d6f9435a7855689e39262d47610cd792e022d04eb5fed4959d086a`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
+## v39 (title-bar window dragging)
+
+Both overlay windows are now independently draggable by their carbon-fibre
+header bars (`header_bar`) without changing layout, visibility, resource
+actions, tags, config, or native code:
+
+- **Header references**: `ModMenu` stores the main panel's header `LinearLayout`
+  in `panelHeader` and the Resource Manager's header in `resourceHeader`; both
+  headers are marked clickable and use `ModMenu` as their `OnTouchListener`.
+  The main panel's close `×` `TextView` keeps its own clickable state and
+  `OnClickListener`, so tapping/dragging it still closes the panel instead of
+  dragging.
+- **Touch target resolution**: `handleTouch(View, MotionEvent)` maps
+  `panelHeader` -> `panel`, `resourceHeader` -> `resourcePanel` (both flagged as
+  header drags), and otherwise uses the touched view itself (the floating `MOD`
+  button). A null target returns `false`.
+- **Drag behavior**: `ACTION_DOWN` records the target's start position and raw
+  touch coordinates (resetting `dragging` and reading touch slop);
+  `ACTION_MOVE` applies the same slop/raw-delta logic, moves the **target**
+  panel/button with `setX/setY`, and clamps to `0..(screenWidth - targetWidth)`
+  and `0..(screenHeight - targetHeight)` using width/height fallbacks
+  (`getWidth()/getHeight()`, measured size, layout params, then existing
+  defaults). Header drags move only that panel and do not call
+  `positionPanelsBelowButton()`; floating `MOD` button drags retain the exact
+  previous behavior and reposition visible panels below the button.
+- **Clicks**: `ACTION_UP` calls `performClick()` on a non-drag tap only for
+  non-header targets (floating `MOD` button toggles the main panel); header taps
+  trigger no click/action. `ACTION_CANCEL` resets `dragging`; the `onTouch`
+  `try/catch Throwable` wrapper is preserved.
+
+### v39 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: (recorded after final build)
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
 ## Current native hooks / patches

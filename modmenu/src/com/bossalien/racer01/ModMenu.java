@@ -83,6 +83,7 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
     private float density;
     private Button floatingButton;
     private LinearLayout panel;
+    private LinearLayout panelHeader;
     private TextView statusView;
     private CheckBox[] cbs;
     private TextView btnCloseX;
@@ -97,6 +98,7 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
     private boolean dragging;
     private int touchSlop;
     private LinearLayout resourcePanel;
+    private LinearLayout resourceHeader;
     private TextView resourceStatusView;
     private LinearLayout resourceControls;
     private ScrollView resourceScroll;
@@ -835,6 +837,9 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
             int paddingV = dp(4);
             header.setPadding(paddingH, paddingV, paddingH, paddingV);
         }
+        this.panelHeader = header;
+        header.setClickable(true);
+        header.setOnTouchListener(this);
 
         ImageView logo = new ImageView(this.activity);
         Bitmap logoBitmap = loadAssetBitmap("logo_csr");
@@ -1033,6 +1038,9 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
         if (headerBg != null) {
             header.setBackground(headerBg);
         }
+        this.resourceHeader = header;
+        header.setClickable(true);
+        header.setOnTouchListener(this);
 
         ImageView logo = new ImageView(this.activity);
         Bitmap logoBitmap = loadAssetBitmap("logo_csr");
@@ -1927,14 +1935,62 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
         }
     }
 
+    private int getDragWidth(View target) {
+        int width = target.getWidth();
+        if (width <= 0) {
+            width = target.getMeasuredWidth();
+        }
+        if (width <= 0) {
+            ViewGroup.LayoutParams params = target.getLayoutParams();
+            if (params != null && params.width > 0) {
+                width = params.width;
+            }
+        }
+        if (width <= 0) {
+            width = target == this.floatingButton ? dp(64) : dp(300);
+        }
+        return width;
+    }
+
+    private int getDragHeight(View target) {
+        int height = target.getHeight();
+        if (height <= 0) {
+            height = target.getMeasuredHeight();
+        }
+        if (height <= 0) {
+            ViewGroup.LayoutParams params = target.getLayoutParams();
+            if (params != null && params.height > 0) {
+                height = params.height;
+            }
+        }
+        if (height <= 0) {
+            height = target == this.floatingButton ? dp(50) : dp(300);
+        }
+        return height;
+    }
+
     private boolean handleTouch(View view, MotionEvent event) {
         if (view == null || event == null) {
             return false;
         }
+        View target;
+        boolean isHeader = false;
+        if (view == this.panelHeader) {
+            target = this.panel;
+            isHeader = true;
+        } else if (view == this.resourceHeader) {
+            target = this.resourcePanel;
+            isHeader = true;
+        } else {
+            target = view;
+        }
+        if (target == null) {
+            return false;
+        }
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
-            this.startX = view.getX();
-            this.startY = view.getY();
+            this.startX = target.getX();
+            this.startY = target.getY();
             this.downRawX = event.getRawX();
             this.downRawY = event.getRawY();
             this.dragging = false;
@@ -1958,7 +2014,9 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
             Activity activity = this.activity;
             if (activity != null) {
                 DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
-                float maxX = metrics.widthPixels - view.getWidth();
+                int targetWidth = getDragWidth(target);
+                int targetHeight = getDragHeight(target);
+                float maxX = metrics.widthPixels - targetWidth;
                 if (maxX < 0.0f) {
                     maxX = 0.0f;
                 }
@@ -1968,7 +2026,7 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
                 if (newX > maxX) {
                     newX = maxX;
                 }
-                float maxY = metrics.heightPixels - view.getHeight();
+                float maxY = metrics.heightPixels - targetHeight;
                 if (maxY < 0.0f) {
                     maxY = 0.0f;
                 }
@@ -1979,13 +2037,15 @@ public class ModMenu implements View.OnClickListener, View.OnTouchListener, Runn
                     newY = maxY;
                 }
             }
-            view.setX(newX);
-            view.setY(newY);
-            positionPanelsBelowButton();
+            target.setX(newX);
+            target.setY(newY);
+            if (!isHeader) {
+                positionPanelsBelowButton();
+            }
             return true;
         }
         if (action == MotionEvent.ACTION_UP) {
-            if (!this.dragging) {
+            if (!this.dragging && !isHeader) {
                 view.performClick();
             }
             this.dragging = false;

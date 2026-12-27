@@ -44,7 +44,8 @@ base APK  ──►  disassemble classes.dex
 - **Per-app language override** (`SET LANGUAGE`) — choose System default or one
   of 10 game locales; saved in `modmenu.cfg` and honored by patched
   `CSRPlayerActivity.getLanguages(I)` (restart the app to apply)
-- Draggable `MOD` launcher button and persisted menu settings
+- Draggable `MOD` launcher button plus title-bar dragging of the MOD MENU and
+  Resource Manager windows, with persisted menu settings
 
 All native hook addresses are specific to the **5.1.5 arm64-v8a build** (versionCode
 `20251202`). The build script checks the package/classes layout, but using a different
