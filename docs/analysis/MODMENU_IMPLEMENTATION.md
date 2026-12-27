@@ -1,15 +1,15 @@
-# CSR Racing 5.1.5 — Mod Menu Implementation (latest: v36)
+# CSR Racing 5.1.5 — Mod Menu Implementation (latest: v37)
 
-> **Where to start:** The latest build is **v36**, whose toggle knobs now use
-> the unpressed black (OFF) and blue (ON) game button textures (glossy
-> silver/black and glossy cyan/blue); the v35 track gradients (OFF matches the
-> pressed BACK button gradient from `menuback.jpg`, ON is the matching cyan/blue
-> counterpart) and the v34 Java source/UI port and build flow remain current.
+> **Where to start:** The latest build is **v37**, where the ON toggle now
+> uses the same OFF pressed-BACK dark track gradient (gunmetal rim and inner
+> line); only the right-hand knob is blue from the unpressed blue button
+> texture, while the OFF knob stays an unpressed black button on the left. The
+> v34 Java source/UI port and build flow remain current.
 > Version history below is ordered chronologically from **v2 (oldest)** to
-> **v36 (newest)**; where recorded, each version's artifacts follow its changes.
+> **v37 (newest)**; where recorded, each version's artifacts follow its changes.
 > (v3/v4 fix notes are in the **Startup crash fix** and **Final artifacts (v4)**
 > sections.) The detailed **v8 Instant Progress** section describes the Instant
-> Progress feature introduced in v8; v9–v36 record the fixes and UI changes
+> Progress feature introduced in v8; v9–v37 record the fixes and UI changes
 > built on it. Reference sections (native hooks, build pipeline, and
 > verification) are at the end of the document and describe the current
 > Java-source build flow.
@@ -1084,6 +1084,25 @@ Size, layout, and behavior are unchanged, and the Java code is untouched.
 - `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
   `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
 - SHA-256: `fc3e85c4a1432eac4921e926f80d226fa1e2950c3beb43be8fce56636f6ce85e`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+
+## v37 (ON toggle uses OFF dark track; blue knob only)
+
+v36 still rendered the ON toggle with its own cyan-blue track gradient, which
+stood out too brightly against the game's dark UI. Both toggle states now share
+the same v35 OFF track background: the pressed-BACK dark vertical gradient
+(#040404 at the top to #2e2e2e at the bottom) with the same gunmetal beveled
+rim, top inner shadow, and thin dark inner line. State is indicated only by the
+knob: the right-positioned ON knob is clipped from the unpressed
+`btn_blue_normal` texture (with a blue outline), while the left-positioned OFF
+knob remains clipped from `btn_black_normal` (with a dark outline). Size
+(46x26dp, 184x104px), layout, behavior, and the Java code are unchanged.
+
+### v37 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: (recorded after final build)
 - Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
 
 ## Current native hooks / patches

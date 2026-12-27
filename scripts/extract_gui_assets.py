@@ -123,12 +123,12 @@ def _read_textures(UnityPy, data_dir: Path, wanted: set[str]):
 def _make_toggle_switch(on: bool, Image, button_img):
     """Render the ON/OFF switch artwork at 46x26dp (184x104 px).
 
-    The OFF track reproduces the pressed BACK button's vertical gradient from
-    the game HUD (near-black #040404 at the top to #2e2e2e at the bottom); ON
-    mirrors it in the game's blue palette.  The circular knobs are clipped
-    from the unpressed game button textures: the glossy black/silver
-    ``btn_black_normal`` for OFF and the glossy cyan ``btn_blue_normal`` for
-    ON, so their gradient and gloss match the panel buttons exactly.
+    Both states share the pressed BACK button's dark vertical gradient from
+    the game HUD (near-black #040404 at the top to #2e2e2e at the bottom).
+    The circular knobs are clipped from the unpressed game button textures:
+    the glossy black/silver ``btn_black_normal`` for OFF and the glossy cyan
+    ``btn_blue_normal`` for ON, so the knob position and blue color signal
+    the ON state while matching the panel buttons' texture exactly.
     """
     from PIL import ImageChops, ImageDraw, ImageFilter
 
@@ -172,38 +172,22 @@ def _make_toggle_switch(on: bool, Image, button_img):
     inner = rounded_mask((x0 + 0.95, y0 + 0.95, x1 - 0.95, y1 - 0.95),
                          radius - 0.95)
 
-    if on:
-        # Blue counterpart sharing OFF's dark-top -> brighter-bottom ramp.
-        track_stops = [
-            (0.0, (10, 74, 102, 255)),
-            (0.35, (18, 100, 134, 255)),
-            (0.65, (38, 144, 182, 255)),
-            (1.0, (92, 208, 244, 255)),
-        ]
-        rim_stops = [
-            (0.0, (164, 238, 255, 240)),
-            (0.45, (86, 182, 216, 235)),
-            (1.0, (30, 112, 152, 240)),
-        ]
-        inner_shadow_alpha = 35
-        inner_line = (2, 36, 54, 90)
-        knob_outline = (8, 58, 86, 255)
-    else:
-        # Sampled from the pressed BACK button in the game HUD.
-        track_stops = [
-            (0.0, (4, 4, 4, 255)),
-            (0.35, (15, 15, 15, 255)),
-            (0.65, (28, 28, 28, 255)),
-            (1.0, (46, 46, 46, 255)),
-        ]
-        rim_stops = [
-            (0.0, (118, 124, 132, 235)),
-            (0.45, (64, 68, 74, 215)),
-            (1.0, (30, 32, 36, 225)),
-        ]
-        inner_shadow_alpha = 70
-        inner_line = (0, 0, 0, 90)
-        knob_outline = (10, 11, 13, 255)
+    # Both states share the OFF background sampled from the pressed BACK
+    # button in the game HUD; only the knob texture/color signals ON vs OFF.
+    track_stops = [
+        (0.0, (4, 4, 4, 255)),
+        (0.35, (15, 15, 15, 255)),
+        (0.65, (28, 28, 28, 255)),
+        (1.0, (46, 46, 46, 255)),
+    ]
+    rim_stops = [
+        (0.0, (118, 124, 132, 235)),
+        (0.45, (64, 68, 74, 215)),
+        (1.0, (30, 32, 36, 225)),
+    ]
+    inner_shadow_alpha = 70
+    inner_line = (0, 0, 0, 90)
+    knob_outline = (8, 58, 86, 255) if on else (10, 11, 13, 255)
 
     # Track fill.
     fill = vgrad(W, H, track_stops)
@@ -404,11 +388,10 @@ def main() -> None:
     assets["btn_blue_pressed"] = Image.new("RGBA", (48, 80), (0, 0, 0, 0))
     assets["btn_blue_pressed"].alpha_composite(flat, (7, 4))
 
-    # Main-panel toggle switches (46x26dp).  The tracks keep the v35
-    # pressed-BACK/cyan gradients (OFF dark #040404 -> #2e2e2e, ON matching
-    # cyan/blue counterpart), while the circular knobs are clipped from the
-    # unpressed button textures: glossy silver/black btn_black_normal for OFF
-    # and glossy cyan/blue btn_blue_normal for ON.
+    # Main-panel toggle switches (46x26dp).  Both states share the dark
+    # pressed-BACK track gradient (#040404 -> #2e2e2e with gunmetal rim).
+    # State reads through the knob: an unpressed btn_black_normal knob on the
+    # left for OFF and an unpressed btn_blue_normal knob on the right for ON.
     assets["toggle_off"] = _make_toggle_switch(False, Image, assets["btn_black_normal"])
     assets["toggle_on"] = _make_toggle_switch(True, Image, assets["btn_blue_normal"])
 
