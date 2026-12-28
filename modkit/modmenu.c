@@ -1325,6 +1325,83 @@ static int rm_apply_all_cars_upgrades_action(int level) {
 /* Instant Progress: award a win on the currently selected map event   */
 /* and run the normal post-race progression/cutscene/dialog hooks.     */
 /* ------------------------------------------------------------------ */
+/* ProgressionMapPinsDatabase.Populate clears CareerModeMapEventSelect's
+ * HighlightedPin and then lets CreateEventPin highlight the first pin it
+ * creates (the Regulation pin). That is fine on a fresh map entry, but after
+ * Instant Progress on a non-Regulation pin (crew/ladder/restriction/etc.) it
+ * makes AutoSelectGroupOrEvent select the Regulation pin instead of keeping
+ * the pin the player was progressing. Capture the completed event's pin
+ * identity and re-highlight its replacement after the pin rebuild. */
+static void *instant_pin_component(void *item, void *event_pin_class) {
+    if (!item || !event_pin_class) return NULL;
+    typedef void *(*GetComponentFn)(void *, void *);
+    return ((GetComponentFn)il2_fn(0xae3c80u))(item, event_pin_class);
+}
+
+static void *instant_find_pin_for_event(void *event_select, void *old_event) {
+    if (!event_select || !old_event) return NULL;
+    void *event_pin_class = il2_class_from_cell(0x1889628u);
+    if (!event_pin_class) event_pin_class = il2_class_from_cell(0x1874e10u);
+    if (!event_pin_class) return NULL;
+
+    char *old_ev = (char *)old_event;
+    void *old_parent = *(void **)(old_ev + 0xa0);
+    void *old_group = *(void **)(old_ev + 0x98);
+    /* current EventPins / GroupPins / CustomPins / HubEventPins lists */
+    static const uint32_t list_offsets[] = { 0x28u, 0x30u, 0x40u, 0x48u };
+    void *parent_match = NULL;
+
+    for (size_t li = 0; li < sizeof(list_offsets) / sizeof(list_offsets[0]); li++) {
+        void *list = *(void **)((char *)event_select + list_offsets[li]);
+        if (!list) continue;
+        int n = il2_list_size(list);
+        void **items = il2_list_items(list);
+        if (!items) continue;
+        for (int i = 0; i < n; i++) {
+            void *item = items[i];
+            if (!item) continue;
+            void *pin = instant_pin_component(item, event_pin_class);
+            if (!pin) continue;
+            char *p = (char *)pin;
+            uint8_t is_event_pin = *(uint8_t *)(p + 0x60);
+            uint8_t is_group_pin = *(uint8_t *)(p + 0x61);
+            if (is_event_pin) {
+                void *ev = *(void **)(p + 0x68);
+                if (!ev) continue;
+                if (ev == old_event) return pin;
+                char *e = (char *)ev;
+                void *parent = *(void **)(e + 0xa0);
+                void *group = *(void **)(e + 0x98);
+                if (old_parent && parent == old_parent) {
+                    if (group && old_group && group == old_group) return pin;
+                    if (!parent_match) parent_match = pin;
+                }
+            } else if (is_group_pin) {
+                void *group = *(void **)(p + 0x70);
+                if (group && old_group && group == old_group) return pin;
+            }
+        }
+    }
+    return parent_match;
+}
+
+static void instant_restore_pin_selection(void *map, void *event_select,
+                                          void *old_event) {
+    if (!map || !event_select || !old_event) return;
+    void *pin = instant_find_pin_for_event(event_select, old_event);
+    LOGI("instant progress: restore pin event=%p parent=%p group=%p -> pin=%p",
+         old_event, *(void **)((char *)old_event + 0xa0),
+         *(void **)((char *)old_event + 0x98), pin);
+    if (!pin) return;
+    *(void **)((char *)event_select + 0xf8) = pin;
+    ((void (*)(void *, uint64_t))il2_fn(0x731ff0u))(map, 0);
+    void *pane = *(void **)((char *)map + 0x90);
+    void *selected = pane ? *(void **)((char *)pane + 0x1f0) : NULL;
+    int sel_id = selected ? *(int *)((char *)selected + 0x84) : -1;
+    LOGI("instant progress: pin restored, selected event=%p id=%d",
+         selected, sel_id);
+}
+
 static int instant_progress_action(void) {
     /* Metadata usage cells for classes referenced only by later-game code are
      * lazily filled by il2cpp_codegen_initialize_method. Before the first race
@@ -1552,6 +1629,7 @@ static int instant_progress_action(void) {
             ((void (*)(void *, uint64_t))il2_fn(0x68faf8u))(event_select, 0);
             ((void (*)(void *, uint64_t))il2_fn(0x7318dcu))(map, (uint32_t)map_pane);
             LOGI("instant progress: career map pins rebuilt (pane=%d)", map_pane);
+            instant_restore_pin_selection(map, event_select, event);
         } else {
             ((void (*)(void *, uint64_t))il2_fn(0x731ff0u))(map, 0);
             LOGI("instant progress: AutoSelectGroupOrEvent called");

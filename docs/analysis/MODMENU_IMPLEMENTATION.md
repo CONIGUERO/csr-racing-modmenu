@@ -1,14 +1,15 @@
-# CSR Racing 5.1.5 — Mod Menu Implementation (latest: v41)
+# CSR Racing 5.1.5 — Mod Menu Implementation (latest: v42)
 
-> **Where to start:** The latest build is **v41**, which adds **Perfect Start**
-> to the **Auto Perfect Shift + Start** toggle (flag 4): the race countdown now
-> freezes after the `3` / `2` / `1` sequence (with `1` cleared from the screen)
-> and only advances to `GO!` once the human car's rev needle is inside the
-> perfect launch band, then performs the neutral-to-first-gear launch with a
-> PerfectLaunch rating. It does not auto-rev the engine. The v40 title-bar
-> window drag optimization, v39 title-bar dragging, v38 Resource Manager
-> layout, v37 ON-toggle track/knob artwork, v34 Java source/UI port, and build
-> flow remain current.
+> **Where to start:** The latest build is **v42**, which fixes **Instant
+> Progress** pin selection on non-Regulation/non-boss events: rebuilding the
+> career map pins now restores `CareerModeMapEventSelect.HighlightedPin` to the
+> matching pin before `AutoSelectGroupOrEvent`, so the same pin’s next event
+> stays selected instead of jumping back to Regulation. The v41 **Auto Perfect
+> Shift + Start** perfect-start feature (countdown freeze after `1` until the
+> rev needle is in the perfect launch band, then `GO!` and perfect launch), v40
+> title-bar window drag optimization, v39 title-bar dragging, v38 Resource
+> Manager layout, v37 ON-toggle track/knob artwork, v34 Java source/UI port, and
+> build flow remain current.
 > Version history below is ordered chronologically from **v2 (oldest)** to
 > **v40 (newest)**; where recorded, each version's artifacts follow its changes.
 > (v3/v4 fix notes are in the **Startup crash fix** and **Final artifacts (v4)**
@@ -1261,6 +1262,41 @@ and also provides a perfect launch; it does **not** auto-rev the engine.
 - Built with `./scripts/build_lib.sh` and `./build_modmenu.sh`;
   `scripts/verify_apk.py` passed and `apksigner verify` passed v1/v2/v3 with the
   `CN=DailyBattlePatch` (`dailybattle`) signer.
+
+## v42 (Instant Progress keeps the selected map pin)
+
+After Instant Progress on a non-Regulation/non-boss event, the map pin
+selection jumped back to the Regulation pin. `ProgressionMapPinsDatabase.Populate`
+(`0x640fb8`) calls `CareerModeMapEventSelect.RemoveHighlight` (`0x69283c`, which
+clears `HighlightedPin +0xf8` and sets `highlightNextPopulatedEvent +0x100 = 1`)
+and `CreateEventPin` (`0x69035c`) then highlights the first populated pin — the
+Regulation pin. `CareerModeMapScreen.AutoSelectGroupOrEvent` (`0x731ff0`)
+therefore selected the next Regulation event after the career pins were rebuilt.
+
+v42 adds `instant_restore_pin_selection()`:
+
+- Before the map refresh, captures the completed event's event-type parent
+  (`RaceEventData +0xa0`) and group (`RaceEventData +0x98`).
+- After `SingleplayerPanelSetup` repopulates the career pins, walks the current
+  `EventPins`/`GroupPins`/`CustomPins`/`HubEventPins` lists
+  (`CareerModeMapEventSelect +0x28/+0x30/+0x40/+0x48`), resolves each item's
+  `EventPin` component (`GetComponent 0xae3c80`, class cell `0x1889628`), and
+  matches the replacement pin by event pointer, event-type parent + group, or
+  group-pin `GroupData (+0x70)`.
+- Restores `CareerModeMapEventSelect.HighlightedPin (+0xf8)` to the matching
+  pin and re-runs `AutoSelectGroupOrEvent` (`0x731ff0`) so the same pin's next
+  event is selected. Logs `restore pin ... -> pin=...` and
+  `pin restored, selected event=... id=...`.
+
+### v42 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v42.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `f8f188d1f3081c07523488ee46279698e212f32239659a99781bc256e64ed971`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+- Built with `./scripts/build_lib.sh` and `./build_modmenu.sh`;
+  `scripts/verify_apk.py` passed and `apksigner verify` passed v1/v2/v3.
 
 ## Current native hooks / patches
 
