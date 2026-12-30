@@ -1843,6 +1843,7 @@ static int rm_dispatch_sync(int op, int a0, int a1, int *out_result) {
 static ModHook h_spend_fuel, h_get_fuel;
 static ModHook h_get_account, h_get_boost_used;
 static ModHook h_calc_rating, h_engine_update, h_main_countdown;
+static ModHook h_headstart_countdown, h_handle_inputs, h_show_finish_text;
 static ModHook h_car_select_update, h_screen_manager_late_update;
 static ModHook h_event_panel_selected, h_map_activate, h_map_deactivate, h_map_event_selected;
 
@@ -1928,7 +1929,7 @@ static int hook_get_boost_used(void *self) {
 }
 
 /* --- Auto perfect shift -------------------------------------------- */
-static uintptr_t get_local_human_car(uintptr_t base) {
+static uintptr_t get_local_competitor(uintptr_t base) {
     uintptr_t slot = *(uintptr_t *)(base + 0x18af978u);
     if (slot < 0x10000u) return 0;
     uintptr_t klass = *(uintptr_t *)slot;
@@ -1940,7 +1941,27 @@ static uintptr_t get_local_human_car(uintptr_t base) {
     typedef uintptr_t (*GetLocalFn)(uintptr_t, uint64_t);
     uintptr_t local = ((GetLocalFn)(base + 0x848b88u))(mgr, 0);
     if (local < 0x10000u || (local & 7u)) return 0;
-    return *(uintptr_t *)(local + 0x10u);
+    return local;
+}
+
+static uintptr_t get_local_human_car(uintptr_t base) {
+    uintptr_t local = get_local_competitor(base);
+    if (!local) return 0;
+    uintptr_t car = *(uintptr_t *)(local + 0x10u);
+    if (car < 0x10000u || (car & 7u)) return 0;
+    return car;
+}
+
+/* LocalCompetitor.CanStartEvent (0x7617a0): the game's own gate for when
+ * the human may launch. For normal events it returns true immediately; for
+ * Relay/AutoHeadstart events it waits until the opponent's headstart delay
+ * has elapsed after RaceStarted. Fail open if the competitor is unavailable
+ * so a missing object can never deadlock the launch. */
+static int local_competitor_can_start(void) {
+    uintptr_t local = get_local_competitor(g_base);
+    if (local < 0x10000u || (local & 7u)) return 1;
+    typedef uint8_t (*CanStartFn)(void *, uint64_t);
+    return ((CanStartFn)il2_fn(0x7617a0u))((void *)local, 0) & 1u;
 }
 
 static void (*volatile orig_calc_rating)(void *);
@@ -2015,12 +2036,35 @@ static float game_delta_time(void) {
     return ((DeltaTimeFn)il2_fn(0x112906cu))(0, 0);
 }
 
-/* MainRaceCountdown.Update (0x770bf0): state (+0x14) == 2 and count (+0x1c)
- * == 0 is the transition after "1" was shown and before GO. Hold the timer
- * just below the per-number display duration (RaceCentreMessaging+0x6c)
- * while the rev needle is outside the perfect launch band. */
+/* MainRaceCountdown.Update (0x770bf0) and HeadstartRaceCountdown.Update
+ * (0x5d8df4): state (+0x14) == 2 and count (+0x1c) == 0 is the transition
+ * after "1" was shown and before GO. Hold the timer just below the
+ * per-number display duration (RaceCentreMessaging+0x6c) while the rev
+ * needle is outside the perfect launch band.
+ *
+ * AutoHeadstart / Relay events (negative time difference) use a separate
+ * HeadstartRaceCountdown for the visible 3-2-1-GO while MainRaceCountdown
+ * runs hidden and fires the actual RaceStarted event earlier so the AI can
+ * launch with its headstart. The human is then gated by
+ * LocalCompetitor.CanStartEvent until the headstart delay has elapsed (the
+ * same moment the visible GO fires). In that mode MainRaceCountdown must run
+ * untouched, and only the visible HeadstartRaceCountdown GO is held until
+ * both the headstart delay is over and the needle is in the perfect band. */
 static void (*volatile orig_main_countdown_update)(void *);
+static void (*volatile orig_headstart_countdown_update)(void *);
 static int g_countdown_holding = 0;
+static void *g_countdown_holding_self = NULL;
+/* Set when GO is allowed with the needle already inside the perfect launch
+ * band. Engine.OrderedUpdate consumes it to perform the perfect launch even
+ * if the needle moves out of the narrow band before its next physics update. */
+static volatile int g_pending_perfect_launch = 0;
+/* True for the duration of an AutoHeadstart/Relay event countdown. In those
+ * events RaceStateRace has already started (AI headstart) while the human's
+ * visible GO is delayed. The game auto-upshifts neutral->1 via the
+ * GearChangeUp driver input as soon as CanStartEvent opens; suppress only
+ * that automatic launch while the flag is on so the held countdown can wait
+ * for the perfect band and Engine.OrderedUpdate can perform the launch. */
+static volatile int g_headstart_event_active = 0;
 
 static void countdown_set_text_enabled(void *rcm, int enabled) {
     if (!rcm) return;
@@ -2028,44 +2072,141 @@ static void countdown_set_text_enabled(void *rcm, int enabled) {
     ((SetEnabledFn)il2_fn(0x89cb1cu))(rcm, (uint64_t)(enabled ? 1 : 0), 0);
 }
 
+static int main_countdown_is_headstart(void *self) {
+    if (!self) return 0;
+    char *md = (char *)self;
+    /* showCountdownGraphics (+0x31) is cleared in StartCountdown when the
+     * event uses a negative Relay/AutoHeadstart time difference. */
+    if (!*(uint8_t *)(md + 0x31)) return 1;
+    void *rcm = *(void **)(md + 0x20);
+    if (rcm) {
+        void *hs = *(void **)((char *)rcm + 0x20);
+        if (hs && *(float *)((char *)hs + 0x30) < 0.0f) return 1;
+    }
+    return 0;
+}
+
+static void log_perfect_probe(const char *why, void *md, void *rcm,
+                              int band, int can_start) {
+    uintptr_t human = get_local_human_car(g_base);
+    int gear = -999;
+    float rpm = 0.0f, pstart = 0.0f, pend = 0.0f;
+    if (human >= 0x10000u && !(human & 7u)) {
+        void *gb = *(void **)((char *)human + 0x40);
+        void *gcl = *(void **)((char *)human + 0x50);
+        if (gb) gear = *(int32_t *)((char *)gb + 0x28);
+        if (gcl) {
+            rpm = *(float *)((char *)gcl + 0x4c);
+            pstart = *(float *)((char *)gcl + 0x5c);
+            pend = *(float *)((char *)gcl + 0x60);
+        }
+    }
+    float hsdiff = 0.0f;
+    if (rcm) {
+        void *hs = *(void **)((char *)rcm + 0x20);
+        if (hs) hsdiff = *(float *)((char *)hs + 0x30);
+    }
+    int state = md ? *(int32_t *)((char *)md + 0x14) : -1;
+    int count = md ? *(int32_t *)((char *)md + 0x1c) : -1;
+    float timer = md ? *(float *)((char *)md + 0x10) : 0.0f;
+    float dur = rcm ? *(float *)((char *)rcm + 0x6c) : 0.0f;
+    LOGI("%s: band=%d can=%d gear=%d rpm=%.3f win=[%.3f,%.3f] state=%d count=%d timer=%.4f dur=%.4f hsdiff=%.3f",
+         why, band, can_start, gear, rpm, pstart, pend, state, count,
+         timer, dur, hsdiff);
+}
+
+/* Returns 1 when the countdown transition should be frozen this frame. */
+static int countdown_should_hold_perfect_start(void *self, void *rcm,
+                                               int require_can_start,
+                                               int *out_band,
+                                               int *out_can_start) {
+    int band = -1;
+    int can_start = 1;
+    if (out_band) *out_band = -1;
+    if (out_can_start) *out_can_start = 1;
+    if (!self || !rcm) return 0;
+    char *md = (char *)self;
+    int state = *(int32_t *)(md + 0x14);
+    int count = *(int32_t *)(md + 0x1c);
+    if (state != 2 || count != 0) return 0;
+    float duration = *(float *)((char *)rcm + 0x6c);
+    float dt = game_delta_time();
+    if (dt < 0.0f) dt = 0.0f;
+    float timer = *(float *)(md + 0x10);
+    if (!(duration > 0.0f && timer + dt > duration)) return 0;
+    band = human_car_in_perfect_launch_band();
+    if (require_can_start) can_start = local_competitor_can_start();
+    if (out_band) *out_band = band;
+    if (out_can_start) *out_can_start = can_start;
+    int blocked = (band == 0);
+    if (require_can_start && !can_start) blocked = 1;
+    if (!blocked) {
+        if (band == 1)
+            __atomic_store_n(&g_pending_perfect_launch, 1, __ATOMIC_RELEASE);
+        return 0;
+    }
+    __atomic_store_n(&g_pending_perfect_launch, 0, __ATOMIC_RELEASE);
+    float hold = duration - dt - 0.0005f;
+    if (hold < 0.0f) hold = 0.0f;
+    *(float *)(md + 0x10) = hold;
+    return 1;
+}
+
+static void countdown_apply_hold_state(void *self, void *rcm, int holding,
+                                       int band, int can_start,
+                                       const char *hold_log,
+                                       const char *release_log) {
+    if (holding) {
+        if (g_countdown_holding && g_countdown_holding_self != self) {
+            /* A new race/countdown took over; forget the stale owner. */
+            g_countdown_holding = 0;
+            g_countdown_holding_self = NULL;
+        }
+        if (!g_countdown_holding) {
+            g_countdown_holding = 1;
+            g_countdown_holding_self = self;
+            log_perfect_probe(hold_log, self, rcm, band, can_start);
+        }
+        countdown_set_text_enabled(rcm, 0);
+    } else if (g_countdown_holding && g_countdown_holding_self == self) {
+        g_countdown_holding = 0;
+        g_countdown_holding_self = NULL;
+        countdown_set_text_enabled(rcm, 1);
+        log_perfect_probe(release_log, self, rcm, band, can_start);
+    }
+}
+
 static void hook_main_countdown_update(void *self) {
     void (*orig)(void *) =
         __atomic_load_n(&orig_main_countdown_update, __ATOMIC_ACQUIRE);
-    int holding = 0;
     void *rcm = self ? *(void **)((char *)self + 0x20) : NULL;
-    if (flag_on(FLAG_AUTO_SHIFT) && self) {
-        char *md = (char *)self;
-        int state = *(int32_t *)(md + 0x14);
-        int count = *(int32_t *)(md + 0x1c);
-        if (state == 2 && count == 0 && rcm) {
-            float duration = *(float *)((char *)rcm + 0x6c);
-            float dt = game_delta_time();
-            if (dt < 0.0f) dt = 0.0f;
-            float timer = *(float *)(md + 0x10);
-            if (duration > 0.0f && timer + dt > duration) {
-                if (human_car_in_perfect_launch_band() == 0) {
-                    /* After "1" has finished displaying, keep the countdown
-                     * frozen (with the number text hidden) until the rev
-                     * needle enters the perfect launch band. */
-                    float hold = duration - dt - 0.0005f;
-                    if (hold < 0.0f) hold = 0.0f;
-                    *(float *)(md + 0x10) = hold;
-                    holding = 1;
-                }
-            }
-        }
-    }
-    if (holding) {
-        if (!g_countdown_holding) {
-            g_countdown_holding = 1;
-            LOGI("perfect start: countdown held until rev is in perfect band");
-        }
-        countdown_set_text_enabled(rcm, 0);
-    } else if (g_countdown_holding) {
-        g_countdown_holding = 0;
-        countdown_set_text_enabled(rcm, 1);
-        LOGI("perfect start: rev in perfect band, proceeding to GO");
-    }
+    int is_headstart = self ? main_countdown_is_headstart(self) : 0;
+    if (self)
+        __atomic_store_n(&g_headstart_event_active, is_headstart,
+                         __ATOMIC_RELEASE);
+    int holding = 0, band = -1, can_start = 1;
+    if (flag_on(FLAG_AUTO_SHIFT) && self && !is_headstart)
+        holding = countdown_should_hold_perfect_start(self, rcm, 0, &band,
+                                                     &can_start);
+    countdown_apply_hold_state(
+        self, rcm, holding, band, can_start,
+        "perfect start: countdown held until rev is in perfect band",
+        "perfect start: rev in perfect band, proceeding to GO");
+    if (orig) orig(self);
+}
+
+static void hook_headstart_countdown_update(void *self) {
+    void (*orig)(void *) =
+        __atomic_load_n(&orig_headstart_countdown_update, __ATOMIC_ACQUIRE);
+    void *rcm = self ? *(void **)((char *)self + 0x20) : NULL;
+    int holding = 0, band = -1, can_start = 1;
+    if (flag_on(FLAG_AUTO_SHIFT) && self)
+        holding = countdown_should_hold_perfect_start(self, rcm, 1, &band,
+                                                     &can_start);
+    countdown_apply_hold_state(
+        self, rcm, holding, band, can_start,
+        "perfect start: headstart countdown held until rev is in perfect band",
+        "perfect start: headstart GO, rev in perfect band");
     if (orig) orig(self);
 }
 
@@ -2088,29 +2229,110 @@ static void hook_engine_ordered_update(void *engine) {
             (uintptr_t)car == human && *(uint8_t *)(car + 0xdc)) {
             void *gearbox = *(void **)(car + 0x40);
             void *gcl = *(void **)(car + 0x50);
-            if (gearbox && gcl &&
-                *(int32_t *)((char *)gearbox + 0x28) == 0) {
-                float n = *(float *)((char *)gcl + 0x4c);
-                float pstart = *(float *)((char *)gcl + 0x5c);
-                float pend = *(float *)((char *)gcl + 0x60);
-                if (pend > pstart && n >= pstart && n <= pend) {
-                    typedef uint64_t (*GearShiftUpFn)(void *, uint64_t);
-                    if (((GearShiftUpFn)(g_base + 0x7f4118u))(gearbox, 0) & 1u) {
-                        /* Match CalculateLaunchGearRating's PerfectLaunch
-                         * value (3) so GearUp records DidGreatLaunch. */
-                        *(int32_t *)((char *)gcl + 0x28) = 3;
-                        typedef void (*SetBustingFn)(void *, uint64_t, uint64_t);
-                        ((SetBustingFn)(g_base + 0x5d3c9cu))(engine, 0, 0);
-                        int new_gear = *(int32_t *)((char *)gearbox + 0x28);
-                        typedef void (*GearUpFn)(void *, uint64_t, uint64_t);
-                        ((GearUpFn)(g_base + 0x7f6a68u))
-                            (gcl, (uint64_t)(new_gear == 1), 0);
+            if (gearbox) {
+                int gear = *(int32_t *)((char *)gearbox + 0x28);
+                if (gear != 0) {
+                    /* A manual launch already happened this race. */
+                    __atomic_store_n(&g_pending_perfect_launch, 0,
+                                     __ATOMIC_RELEASE);
+                } else if (gcl && local_competitor_can_start()) {
+                    float n = *(float *)((char *)gcl + 0x4c);
+                    float pstart = *(float *)((char *)gcl + 0x5c);
+                    float pend = *(float *)((char *)gcl + 0x60);
+                    int in_band = pend > pstart && n >= pstart && n <= pend;
+                    int pending = __atomic_load_n(&g_pending_perfect_launch,
+                                                  __ATOMIC_ACQUIRE);
+                    if (in_band || pending) {
+                        typedef uint64_t (*GearShiftUpFn)(void *, uint64_t);
+                        if (((GearShiftUpFn)(g_base + 0x7f4118u))
+                                (gearbox, 0) & 1u) {
+                            __atomic_store_n(&g_pending_perfect_launch, 0,
+                                             __ATOMIC_RELEASE);
+                            /* HandleInputs normally starts the human
+                             * SpeedMileStoneTimer right before the launch
+                             * gear-up. The headstart launch is performed here
+                             * with the automatic GearChangeUp input cleared,
+                             * so start it explicitly (CarPhysics+0x114 ->
+                             * SpeedMileStoneTimer.Begin 0x6ff6a8). Without
+                             * this the quarter/half-mile time stays -1 and
+                             * the result screen reports a bogus -1.000s win. */
+                            void *timer = *(void **)(car + 0xf0);
+                            if (timer && *(uint8_t *)(car + 0x114)) {
+                                *(uint8_t *)(car + 0x114) = 0;
+                                typedef void (*TimerBeginFn)(void *, uint64_t);
+                                ((TimerBeginFn)il2_fn(0x6ff6a8u))(timer, 0);
+                            }
+                            /* Match CalculateLaunchGearRating's PerfectLaunch
+                             * value (3) so GearUp records DidGreatLaunch. */
+                            *(int32_t *)((char *)gcl + 0x28) = 3;
+                            typedef void (*SetBustingFn)(void *, uint64_t, uint64_t);
+                            ((SetBustingFn)(g_base + 0x5d3c9cu))(engine, 0, 0);
+                            int new_gear = *(int32_t *)((char *)gearbox + 0x28);
+                            typedef void (*GearUpFn)(void *, uint64_t, uint64_t);
+                            ((GearUpFn)(g_base + 0x7f6a68u))
+                                (gcl, (uint64_t)(new_gear == 1), 0);
+                            LOGI("perfect start: auto-launch rpm=%.3f win=[%.3f,%.3f] pending=%d",
+                                 n, pstart, pend, pending);
+                        }
                     }
                 }
             }
         }
     }
     if (orig) orig(engine);
+}
+
+/* RaceCentreMessaging.ShowFinishText (0x89cf70): shows the YOU WIN/LOSE
+ * banner through ShowText, which sets the shared text-animation hold timer
+ * to (0.5 - HeadstartRaceCountdown.timeDifference). In headstart events that
+ * value is negative (e.g. -3.3s), so the hold becomes ~3.8s. That outlasts
+ * the ~2s post-race pause, leaving the banner stuck on screen until
+ * FinishRace's HideWinLoseText forcibly clears it at the results transition.
+ * Temporarily zero timeDifference only while ShowFinishText calls ShowText so
+ * the banner uses the normal 0.5s hold and fades out cleanly. */
+static void (*volatile orig_show_finish_text)(void *, void *, uint32_t);
+
+static void hook_show_finish_text(void *rcm, void *text, uint32_t win) {
+    void (*orig)(void *, void *, uint32_t) =
+        __atomic_load_n(&orig_show_finish_text, __ATOMIC_ACQUIRE);
+    void *hs = rcm ? *(void **)((char *)rcm + 0x20) : NULL;
+    float saved = 0.0f;
+    int changed = 0;
+    if (flag_on(FLAG_AUTO_SHIFT) && hs) {
+        saved = *(float *)((char *)hs + 0x30);
+        if (saved != 0.0f) {
+            *(float *)((char *)hs + 0x30) = 0.0f;
+            changed = 1;
+        }
+    }
+    if (orig) orig(rcm, text, win);
+    if (changed)
+        *(float *)((char *)hs + 0x30) = saved;
+}
+
+/* CarPhysics.HandleInputs (0x748780): in headstart/relay events the game
+ * automatically sets GearChangeUp while neutral as soon as CanStartEvent
+ * opens, launching the car regardless of the held countdown. Clear that
+ * neutral launch input while the flag controls the start; throttle remains
+ * untouched so the player can rev into the perfect band. Gears >= 1 are not
+ * touched. */
+static void (*volatile orig_handle_inputs)(void *);
+
+static void hook_handle_inputs(void *car) {
+    if (flag_on(FLAG_AUTO_SHIFT) && car &&
+        __atomic_load_n(&g_headstart_event_active, __ATOMIC_ACQUIRE)) {
+        char *c = (char *)car;
+        uintptr_t human = get_local_human_car(g_base);
+        if (human >= 0x10000u && !(human & 7u) &&
+            (uintptr_t)car == human && *(uint8_t *)(c + 0xdc)) {
+            void *gearbox = *(void **)(c + 0x40);
+            if (gearbox && *(int32_t *)((char *)gearbox + 0x28) == 0)
+                *(uint8_t *)(c + 0x2c) = 0;
+        }
+    }
+    void (*orig)(void *) =
+        __atomic_load_n(&orig_handle_inputs, __ATOMIC_ACQUIRE);
+    if (orig) orig(car);
 }
 
 /* --- Main map / selected event tracking ----------------------------
@@ -2223,6 +2445,9 @@ static void install_hooks(void) {
         { &h_calc_rating,      0x7f6308u, (void *)hook_calc_rating,      (void **)&orig_calc_rating,      "GearChangeLogic.CalculateChangeGearRating" },
         { &h_engine_update,    0x5d4344u, (void *)hook_engine_ordered_update, (void **)&orig_engine_ordered_update, "Engine.OrderedUpdate" },
         { &h_main_countdown,   0x770bf0u, (void *)hook_main_countdown_update, (void **)&orig_main_countdown_update, "MainRaceCountdown.Update" },
+        { &h_headstart_countdown, 0x5d8df4u, (void *)hook_headstart_countdown_update, (void **)&orig_headstart_countdown_update, "HeadstartRaceCountdown.Update" },
+        { &h_handle_inputs,    0x748780u, (void *)hook_handle_inputs,    (void **)&orig_handle_inputs,    "CarPhysics.HandleInputs" },
+        { &h_show_finish_text, 0x89cf70u, (void *)hook_show_finish_text,  (void **)&orig_show_finish_text, "RaceCentreMessaging.ShowFinishText" },
         { &h_car_select_update, 0x74fc0cu, (void *)hook_car_select_update, (void **)&orig_car_select_update, "CarSelectScreen.Update" },
         { &h_event_panel_selected, 0x8c2994u, (void *)hook_event_pane_selected, (void **)&orig_event_pane_selected, "EventPane.OnEventSelected" },
         { &h_map_activate,        0x72e47cu, (void *)hook_map_activate,        (void **)&orig_map_activate,        "CareerModeMapScreen.OnActivate" },

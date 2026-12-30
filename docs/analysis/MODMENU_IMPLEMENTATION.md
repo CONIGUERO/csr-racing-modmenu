@@ -1,15 +1,17 @@
-# CSR Racing 5.1.5 — Mod Menu Implementation (latest: v42)
+# CSR Racing 5.1.5 — Mod Menu Implementation (latest: v43)
 
-> **Where to start:** The latest build is **v42**, which fixes **Instant
-> Progress** pin selection on non-Regulation/non-boss events: rebuilding the
-> career map pins now restores `CareerModeMapEventSelect.HighlightedPin` to the
-> matching pin before `AutoSelectGroupOrEvent`, so the same pin’s next event
-> stays selected instead of jumping back to Regulation. The v41 **Auto Perfect
-> Shift + Start** perfect-start feature (countdown freeze after `1` until the
-> rev needle is in the perfect launch band, then `GO!` and perfect launch), v40
-> title-bar window drag optimization, v39 title-bar dragging, v38 Resource
-> Manager layout, v37 ON-toggle track/knob artwork, v34 Java source/UI port, and
-> build flow remain current.
+> **Where to start:** The latest build is **v43**, which makes **Auto Perfect
+> Shift + Start** work correctly in Relay/AutoHeadstart countdowns (`HOLDING`
+> text) while preserving the opponent's headstart: the visible
+> `HeadstartRaceCountdown` GO is held after `1` until the headstart delay is
+> over and the needle is in the perfect launch band, the game's automatic
+> neutral launch input is suppressed only while the flag controls the start,
+> `SpeedMileStoneTimer.Begin` is called on the auto-launch path so race times
+> are real, and the `YOU WIN` / `YOU LOSE` banner uses the normal fade-out
+> timing. The v42 **Instant Progress** pin-retention fix, v41 perfect-start
+> feature, v40 title-bar window drag optimization, v39 title-bar dragging, v38
+> Resource Manager layout, v37 ON-toggle track/knob artwork, v34 Java
+> source/UI port, and build flow remain current.
 > Version history below is ordered chronologically from **v2 (oldest)** to
 > **v40 (newest)**; where recorded, each version's artifacts follow its changes.
 > (v3/v4 fix notes are in the **Startup crash fix** and **Final artifacts (v4)**
@@ -1298,13 +1300,64 @@ v42 adds `instant_restore_pin_selection()`:
 - Built with `./scripts/build_lib.sh` and `./build_modmenu.sh`;
   `scripts/verify_apk.py` passed and `apksigner verify` passed v1/v2/v3.
 
+## v43 (Perfect Start in headstart/relay countdowns)
+
+Headstart/relay events (`RaceEventData.AutoHeadstart` / `Relay` with a negative
+`RaceEventData.GetTimeDifference`) use two countdowns:
+
+- `MainRaceCountdown` runs hidden, displays `HOLDING`, and fires the real
+  `RaceStarted` event so the AI can launch with its headstart.
+- `HeadstartRaceCountdown` displays the delayed visible `3 → 2 → 1 → GO!`; the
+  human is gated by `LocalCompetitor.CanStartEvent` (`0x7617a0`) until the
+  headstart delay has elapsed (the natural visible GO time).
+
+v43 changes:
+
+- `MainRaceCountdown.Update` (`0x770bf0`) no longer holds in headstart/relay
+  events (`showCountdownGraphics +0x31 == false` or negative headstart
+  time difference); its hidden countdown and `HOLDING` timing run normally.
+- Hooked `HeadstartRaceCountdown.Update` (`0x5d8df4`). Its state `2`/count `0`
+  transition after `1` is held below `RaceCentreMessaging+0x6c` until the
+  original `CanStartEvent` gate is open and the human needle is in the perfect
+  launch band (`GearChangeLogic+0x4c` in `+0x5c..+0x60`), hiding the number via
+  `CentreMessageTextEnabled` (`0x89cb1c`), then releasing GO.
+- Hooked `CarPhysics.HandleInputs` (`0x748780`): in headstart/relay events with
+  flag 4 on, clears the game's automatic neutral `GearChangeUp` input
+  (`CarPhysics+0x2c`) while the car is in gear 0, so the game cannot auto-launch
+  at the natural GO while the mod holds the band. Throttle remains untouched so
+  the player can rev into the band.
+- `Engine.OrderedUpdate` (`0x5d4344`) consumes a pending-perfect-launch flag set
+  when GO is allowed with the needle in band, and launches with `PerfectLaunch`
+  (`rating=3`) even if the needle leaves the narrow band before the next physics
+  step. The hook also checks `LocalCompetitor.CanStartEvent`.
+- On the auto-launch path, if `CarPhysics+0x114` is set, clears it and calls
+  `SpeedMileStoneTimer.Begin` (`0x6ff6a8`) on `CarPhysics+0xf0` (normally done by
+  `HandleInputs`). Without this the quarter/half-mile time stays `-1` and the
+  headstart result screen reports a bogus `-1.000s WINNER` with 0 finish speed.
+- Hooked `RaceCentreMessaging.ShowFinishText` (`0x89cf70`): temporarily zeroes
+  `HeadstartRaceCountdown.timeDifference` around the internal `ShowText` call.
+  `ShowText` sets the shared banner hold timer to `0.5 - timeDifference`; in
+  headstart events a negative value made the hold ~3.8s, leaving `YOU WIN` /
+  `YOU LOSE` stuck until results-screen cleanup. The normal `0.5s` hold fades
+  the banner out cleanly.
+
+### v43 artifacts
+
+- `dist/CSR-Racing-v5.1.5-ModMenu.apk` (also copied to
+  `work/CSR-Racing-v5.1.5-ModMenu-v43.apk` and
+  `/sdcard/Download/CSR-Racing-v5.1.5-ModMenu.apk`)
+- SHA-256: `ac29c0fbb7dd6c1fc9ab929557b7bd25ec5b55235fe26b128f561f8dfc81be3f`
+- Signed with the same `work/dailybattle.keystore` key (`CN=DailyBattlePatch`).
+- Built with `./scripts/build_lib.sh` and `./build_modmenu.sh`;
+  `scripts/verify_apk.py` passed and `apksigner verify` passed v1/v2/v3.
+
 ## Current native hooks / patches
 
 | Feature | Mechanism |
 |---|---|
 | Infinite Fuel (flag 0) | Hooks `PlayerProfile.SpendFuel` `0x616114` (return 1), `PlayerProfile.GetFuel` `0x616224` (return `FuelManager.CurrentMaxFuel 0x8286fc`). |
 | Unlimited Super Nitrous (flag 3) | Hooks `UserManager.get_currentAccount` `0x6abf78` (temporarily overrides only `Account+0x64=999` while flag 3 is on and restores the captured original on toggle off, persisting the original across restarts in the app-private `.csr_modmenu_nitro_original` sidecar; scrubs legacy `999` residue when off), `PlayerProfile.get_BoostNitrousUsed` `0x611230` (return 0). Dynamic patches: `BoostNitrous.HaveBoostNitrous` `0x67341c` -> `mov w0,#1; ret`; `RaceCar.Initialise` gate `0x647f68` -> `nop`. |
-| Auto Perfect Shift + Start (flag 4) | Hook `GearChangeLogic.CalculateChangeGearRating` `0x7f6308`; on Perfect(8)/Now(3) inside perfect window for human car -> `GearBox.GearShiftUp 0x7f4118`, `Engine.set_BustingTheEngine 0x5d3c9c`, `GearChangeLogic.GearUp 0x7f6a68`. Hook `MainRaceCountdown.Update` `0x770bf0` freezes the countdown after `1` clears until human `GearChangeLogic+0x4c` is inside the perfect launch band `+0x5c..+0x60` (hiding the number with `RaceCentreMessaging.CentreMessageTextEnabled 0x89cb1c`), then lets GO fire; hook `Engine.OrderedUpdate` `0x5d4344` auto-launches from neutral with `PerfectLaunch` (`rating=3`) once `CarPhysics+0xdc ableToStart` is set and the needle is in band. |
+| Auto Perfect Shift + Start (flag 4) | Hook `GearChangeLogic.CalculateChangeGearRating` `0x7f6308`; on Perfect(8)/Now(3) inside perfect window for human car -> `GearBox.GearShiftUp 0x7f4118`, `Engine.set_BustingTheEngine 0x5d3c9c`, `GearChangeLogic.GearUp 0x7f6a68`. Hook `MainRaceCountdown.Update` `0x770bf0` freezes normal countdowns after `1` clears until human `GearChangeLogic+0x4c` is inside the perfect launch band `+0x5c..+0x60` (hiding the number with `RaceCentreMessaging.CentreMessageTextEnabled 0x89cb1c`), then lets GO fire. For headstart/relay events, hook `HeadstartRaceCountdown.Update` `0x5d8df4` holds the visible GO the same way after the original `CanStartEvent` gate opens; `CarPhysics.HandleInputs` `0x748780` clears the automatic neutral `GearChangeUp` input while the band is held, and `Engine.OrderedUpdate` `0x5d4344` auto-launches from neutral with `PerfectLaunch` (`rating=3`) once `CarPhysics+0xdc ableToStart` and `LocalCompetitor.CanStartEvent` allow it, starting `SpeedMileStoneTimer.Begin` `0x6ff6a8` so result times are recorded. Hook `RaceCentreMessaging.ShowFinishText` `0x89cf70` temporarily zeroes headstart `timeDifference` around `ShowText` so the `YOU WIN/LOSE` banner fades normally. |
 | Instant Progress (action button, no flag) | JNI `nativeInstantProgress` dispatches `OP_INSTANT_PROGRESS` on the Unity main thread. Hooks `EventPane.OnEventSelected` `0x8c2994`, `CareerModeMapScreen.OnActivate` `0x72e47c`, `OnDeactivate` `0x72f63c`, `OnEventSelected` `0x7339a8` track the active map/selected event. Action binds `RaceEventInfo.CurrentEvent` (`PopulateFromRaceEvent` `0x8a5cec`), publishes synthetic winner `RaceResultsData` to `RaceResultsTracker`, calls `PlayerProfile.RaceCompleted` `0x6168ec`, `GameStateFacade.SetPinToRaced` `0x7ec488` for World Tour pins, `DailyBattleRewardManager.GetReward`/`ApplyToProfile` + `LogDailyBattleReward` for daily battle, `PlayerProfile.RaceReward` `0x6166f4`, `BoostNitrous.DoRaceReward` `0x674278` for high stakes, and runs `CrewProgressionSetup.PostRaceSetupCrewProgressionScreen` `0x8efd08` / `PostRaceSetupForNarrativeScene` `0x8eff80`, deferred narrative, and progression popups. |
 | Fix Daily Battle (flag 6) | Dynamic patch of `PlayerProfile.GetTimeUntilNextDailyBattle` `0x613e54`: `b 0x613f80` → `b 0x613f18` (clamp negative/clock-cheat return path). Restored when unchecked. |
 | Resource Manager actions (no flag) | Hooks `ScreenManager.LateUpdate` `0x70f0ec` as a once-per-frame main-thread boundary; JNI calls from Android UI thread enqueue mutex/condvar (`CLOCK_MONOTONIC`) commands drained after `LateUpdate` returns, wait up to 3s (re-entrant if already Unity thread). Action results (-1..-4) and dispatcher failures (-10..-15) use disjoint codes. Car enumeration uses `CarDatabase.GetAllCars 0x684524`, `GetCarNiceName 0x68d9fc`; grant uses `PlayerProfile.GiveCar 0x618ba0` after direct owned-list scan (no duplicate); revoke edits `CarsOwned`/`NewCars` lists directly (string compare), uses `ClearLastAcquiredCar 0x618b30`, `set_CurrentlySelectedCarDBKey 0x611f58`, `UpdateCurrentPhysicsSetup 0x61837c`, `CarInfoUI.SetCurrentCarIDKey 0x72f634`; upgrades read the `Dictionary<int,CarUpgradeStatus>` keys/values arrays directly (`dict+0x20` keys int array, `dict+0x28` values pointer array, array data at `+0x20`) rather than generic `get_Item`, so Max/Zero never throws on missing keys; reset/max `levelOwned +0x10`, `levelFitted +0x11`, `evoOwned +0x12` on every status value; all-cars PP recalculation uses `GetUpgradeSetupForCar 0x618124` + `CarStatsCalculator.CalculateStatsForHumanCarWithUpgradeSetup 0x836124` without mutating the persisted selected-car key; save via `PlayerProfileManager.RequestImmediateSaveActiveProfile 0x855d28`. |
